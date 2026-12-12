@@ -1,0 +1,150 @@
+/* Adaptadores de los roles canónicos a los componentes de Sound. */
+:root[data-style] .carcasa {
+  background: var(--nb-fondo-ventana);
+}
+:root[data-style] nav.lateral {
+  background: var(--nb-fondo-lateral);
+  margin: var(--nb-margen-lateral);
+  border: var(--nb-borde-lateral);
+  border-radius: var(--nb-radio-lateral);
+  box-shadow: var(--nb-sombra-lateral);
+  height: 100%;
+  min-height: 0;
+  max-height: 100%;
+}
+:root[data-style] .lienzo {
+  background: var(--nb-fondo-lienzo);
+  border: var(--nb-borde-lienzo);
+  border-radius: var(--nb-radio-lienzo);
+  margin: var(--nb-margen-carcasa);
+}
+:root[data-style] :is(.destino, .boton-colapso, .pestana-seccion) {
+  position: relative;
+  border-radius: var(--nb-radio-nav);
+}
+:root[data-style] header.superior {
+  background: transparent;
+}
+:root[data-style] .superior .caja {
+  border-radius: var(--nb-radio-busqueda);
+  border: var(--nb-borde-control);
+}
+:root[data-style] :is(.gatillo, .boton-anadir, .boton-karaoke, .boton-dispositivos, .hub-boton) {
+  border-radius: var(--nb-radio-control);
+}
+:root[data-style] :is(.menu-opciones, .menu[popover]) {
+  border: var(--nb-borde-flotante);
+  border-radius: var(--nb-radio-popover);
+  box-shadow: var(--nb-sombra-flotante);
+}
+:root[data-style] :is(.ajustes section, .hub-seccion) {
+  border: var(--nb-borde-tarjeta);
+  border-radius: var(--nb-radio-tarjeta);
+  box-shadow: var(--nb-sombra-tarjeta);
+}
+:root[data-style] dialog {
+  border-radius: var(--nb-radio-dialogo);
+  box-shadow: var(--nb-sombra-dialogo);
+}
+:root[data-style] :is(input:not([type='checkbox'], [type='range']), textarea) {
+  border-radius: var(--nb-radio-campo);
+}
+:root[data-style='cupertino'] :is(.destino.activo, .pestana-seccion.activa) {
+  background: var(--m3c-primary);
+  color: var(--m3c-on-primary);
+}
+:root[data-style='cupertino'] .destino.activo .icono {
+  color: var(--m3c-on-primary);
+}
+:root[data-style='fluent'] :is(.destino.activo, .pestana-seccion.activa) {
+  background: color-mix(in srgb, var(--m3c-on-surface) 7%, transparent);
+  color: var(--m3c-on-surface);
+}
+:root[data-style='fluent'] :is(.destino.activo, .pestana-seccion.activa)::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 25%;
+  height: 50%;
+  width: 3px;
+  border-radius: var(--nb-radio-pleno);
+  background: var(--m3c-primary);
+}
+:root[data-style='fluent'] .superior .caja {
+  border-bottom: 2px solid var(--m3c-outline);
+}
+:root[data-style='fluent'] .superior .caja:focus-within {
+  border-bottom-color: var(--m3c-primary);
+}
+:root[data-style='cupertino'] input[role='switch'] {
+  width: 2.75rem;
+  height: 1.5rem;
+}
+:root[data-style='fluent'] input[role='switch'] {
+  width: 2.5rem;
+  height: 1.25rem;
+  border-radius: var(--nb-radio-pleno);
+}
+:root[data-style='fluent'] input[role='switch']::before {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+:root[data-paper='true'] :is(.ajustes section, .hub-seccion, .menu-opciones, .menu[popover]) {
+  border: 1.5px solid var(--m3c-outline);
+  box-shadow: none;
+}
+.contenido,
+nav.lateral,
+.menu-opciones,
+.ajustes .indice {
+  scrollbar-gutter: stable;
+}
+
+:root[data-style] :is(.escalas, .escalas button) {
+  border-radius: var(--nb-radio-segmentado);
+}
+:root[data-style] :is(.tema, .tipografia) {
+  border-radius: var(--nb-radio-tarjeta);
+}
+:root[data-style] dialog button {
+  border-radius: var(--nb-radio-control);
+}
+:root[data-style='cupertino'] .ajustes input[role='switch'] {
+  width: 40px;
+  height: 24px;
+  border-width: 1px;
+}
+:root[data-style='cupertino'] .ajustes input[role='switch']::before {
+  left: 2px;
+  width: 18px;
+  height: 18px;
+}
+:root[data-style='cupertino'] .ajustes input[role='switch']:checked::before {
+  transform: translate(16px, -50%);
+  width: 18px;
+  height: 18px;
+}
+:root[data-style='fluent'] .ajustes input[role='switch'] {
+  width: 40px;
+  height: 20px;
+  border-width: 1.5px;
+  background: transparent;
+}
+:root[data-style='fluent'] .ajustes input[role='switch']::before {
+  left: 3.5px;
+  width: 12px;
+  height: 12px;
+}
+:root[data-style='fluent'] .ajustes input[role='switch']:checked {
+  background: var(--m3c-primary);
+}
+:root[data-style='fluent'] .ajustes input[role='switch']:checked::before {
+  transform: translate(18px, -50%);
+  width: 12px;
+  height: 12px;
+}
+
+:root[data-style='cupertino'] nav.lateral {
+  height: calc(100% - 1.5rem);
+  gap: var(--ns-espacio-2);
+}

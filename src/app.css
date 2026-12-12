@@ -1,0 +1,615 @@
+/*
+ * Sistema de diseño base de NB Sound.
+ *
+ * Contrato: docs/adr/decisions/ADR-008-sistema-de-diseno.md
+ *
+ * Los colores son los de Material 3 (`--m3c-*`), generados en `paletas.css` o en
+ * caliente desde la portada que suena. Aquí solo hay tokens que no son color:
+ * espacio, radio, tipografía, movimiento y medidas de la carcasa. Ningún
+ * componente escribe un color literal; lo vigila `scripts/check-ui.mjs`.
+ */
+
+@import 'm3-svelte/etc/styles.css';
+@import './paletas.css';
+@import './lib/ui/lenguajes/adaptacion.css';
+
+:root {
+  color-scheme: light dark;
+
+  --ns-font-ui: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ns-font-mono: ui-monospace, 'Cascadia Mono', 'Fira Mono', Consolas, monospace;
+
+  /* Escala tipográfica (rem sobre 16 px) */
+  --ns-texto-xs: 0.75rem;
+  --ns-texto-sm: 0.8125rem;
+  --ns-texto-md: 0.9375rem;
+  --ns-texto-lg: 1.125rem;
+  --ns-texto-xl: 1.5rem;
+  --ns-texto-2xl: 2rem;
+  /* Los títulos de las cabeceras de álbum, artista y playlist, y el saludo. */
+  --ns-texto-3xl: 2.75rem;
+  --ns-texto-4xl: 3.75rem;
+
+  /* Espacio, en una escala de 4 */
+  --ns-espacio-1: 0.25rem;
+  --ns-espacio-2: 0.5rem;
+  --ns-espacio-3: 0.75rem;
+  --ns-espacio-4: 1rem;
+  --ns-espacio-5: 1.5rem;
+  --ns-espacio-6: 2rem;
+  --ns-espacio-7: 3rem;
+
+  /* Radios de Material 3 */
+  --ns-radio-sm: 0.5rem;
+  --ns-radio-md: 0.75rem;
+  --ns-radio-lg: 1rem;
+  --ns-radio-xl: 1.75rem;
+  --ns-radio-pleno: 999px;
+
+  /*
+   * Movimiento. Las transiciones son cortas y solo responden a algo que hizo
+   * quien usa la aplicación: nada se anima en reposo (regla heredada de NB Books,
+   * donde un fondo animado costó diez fotogramas largos de cada noventa).
+   */
+  --ns-duracion-corta: var(--nb-duracion-corta);
+  --ns-duracion-media: var(--nb-duracion-media);
+  --ns-curva: var(--nb-curva);
+
+  /* Carcasa */
+  --ns-ancho-lateral: var(--nb-ancho-lateral);
+  --ns-ancho-riel: var(--nb-ancho-riel);
+  --ns-alto-superior: var(--nb-alto-superior);
+  --ns-alto-reproductor: 5.5rem;
+
+  /*
+   * El QR del emparejamiento es la única excepción a "ningún color literal": los
+   * lectores de QR esperan módulos oscuros sobre fondo claro, sea cual sea el
+   * tema. Con un tema oscuro, invertido, muchos no lo leen.
+   */
+  --ns-qr-tinta: #000000;
+  --ns-qr-fondo: #ffffff;
+}
+
+:root[data-movimiento='reducido'] {
+  --ns-duracion-corta: var(--nb-duracion-corta);
+  --ns-duracion-media: var(--nb-duracion-media);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ns-duracion-corta: var(--nb-duracion-corta);
+    --ns-duracion-media: var(--nb-duracion-media);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--ns-font-ui);
+  font-size: var(--ns-texto-md);
+  line-height: 1.45;
+  color: var(--m3c-on-surface);
+  background: var(--m3c-surface);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/*
+ * Barras de desplazamiento propias. Las nativas de WebKitGTK son de superposición:
+ * se dibujan por encima de todo, también de los cajones, los menús y la cola, y
+ * la de la vista de debajo seguía viéndose unos segundos encima de lo que se
+ * abría. Las que dibuja la página respetan el orden de las capas.
+ */
+::-webkit-scrollbar {
+  width: 0.625rem;
+  height: 0.625rem;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 0.1875rem solid transparent;
+  border-radius: var(--ns-radio-pleno);
+  background: color-mix(in srgb, var(--m3c-on-surface) 22%, transparent);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--m3c-on-surface) 38%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--m3c-primary);
+  outline-offset: 2px;
+}
+
+.ns-solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+* {
+  user-select: none;
+  -webkit-user-select: none;
+}
+input,
+textarea,
+[contenteditable='true'],
+[data-seleccionable='true'],
+[data-seleccionable='true'] * {
+  user-select: text;
+  -webkit-user-select: text;
+}
+:root[data-paper='true'] * {
+  transition: none !important;
+  box-shadow: none !important;
+}
+:root[data-paper='true'] :is(button, input, textarea, dialog, section) {
+  border-width: 1.5px;
+}
+
+/*
+ * Contrato base de tokens estructurales para los lenguajes de diseño (Escritorio).
+ *
+ * Define el conjunto mínimo y completo de variables `--nb-*` que todo lenguaje
+ * (`material`, `cupertino`, `fluent`) debe resolver, además de la base de
+ * experiencia nativa (sin selección accidental ni arrastre web de SVG/imágenes).
+ */
+
+:root {
+  color-scheme: light dark;
+
+  --nb-font-ui: 'IBM Plex Sans Variable', 'IBM Plex Sans', system-ui, sans-serif;
+  --nb-font-mono: ui-monospace, 'Cascadia Mono', 'Fira Mono', Consolas, monospace;
+  --nb-tracking-titulo: 0em;
+
+  /* Escala tipográfica base (rem sobre 16 px; respeta el escalado de raíz) */
+  --nb-texto-xs: 0.75rem;
+  --nb-texto-sm: 0.8125rem;
+  --nb-texto-md: 0.9375rem;
+  --nb-texto-lg: 1.125rem;
+  --nb-texto-xl: 1.5rem;
+  --nb-texto-2xl: 2rem;
+  --nb-texto-3xl: 2.75rem;
+  --nb-texto-4xl: 3.75rem;
+
+  /* Escala espacial (múltiplos de 4 px) */
+  --nb-espacio-1: 0.25rem;
+  --nb-espacio-2: 0.5rem;
+  --nb-espacio-3: 0.75rem;
+  --nb-espacio-4: 1rem;
+  --nb-espacio-5: 1.5rem;
+  --nb-espacio-6: 2rem;
+  --nb-espacio-7: 3rem;
+
+  /* Escala geométrica base */
+  --nb-radio-xs: 0.25rem;
+  --nb-radio-sm: 0.5rem;
+  --nb-radio-md: 0.75rem;
+  --nb-radio-lg: 1rem;
+  --nb-radio-xl: 1.75rem;
+  --nb-radio-pleno: 999px;
+
+  /* Dimensiones base de carcasa */
+  --nb-ancho-lateral: 15rem;
+  --nb-ancho-riel: 5rem;
+  --nb-alto-superior: 4rem;
+  --nb-alto-inferior: 5.5rem;
+
+  /* Movimiento (solo por interacción directa del usuario; cero animación en reposo) */
+  --nb-duracion-corta: 120ms;
+  --nb-duracion-media: 220ms;
+  --nb-curva: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Contrato por rol (Material por defecto; cada lenguaje sobreescribe estos valores) */
+  --nb-radio-control: var(--nb-radio-pleno);
+  --nb-radio-nav: var(--nb-radio-pleno);
+  --nb-radio-busqueda: var(--nb-radio-pleno);
+  --nb-radio-segmentado: var(--nb-radio-pleno);
+  --nb-radio-segmento: var(--nb-radio-pleno);
+  --nb-radio-campo: var(--nb-radio-md);
+  --nb-radio-tarjeta: var(--nb-radio-lg);
+  --nb-radio-hero: var(--nb-radio-xl);
+  --nb-radio-dialogo: var(--nb-radio-xl);
+  --nb-radio-popover: var(--nb-radio-md);
+  --nb-radio-lienzo: var(--nb-radio-xl);
+  --nb-margen-carcasa: 0 1rem 1rem 0;
+
+  /* Carcasa, superficies y elevación */
+  --nb-fondo-ventana: var(--m3c-surface);
+  --nb-fondo-lateral: var(--m3c-surface);
+  --nb-margen-lateral: 0;
+  --nb-radio-lateral: 0;
+  --nb-borde-lateral: 0 solid transparent;
+  --nb-sombra-lateral: none;
+  --nb-fondo-lienzo: var(--m3c-surface-container-low);
+  --nb-borde-lienzo: 0 solid transparent;
+  --nb-borde-tarjeta: 0 solid transparent;
+  --nb-borde-control: 1px solid var(--m3c-outline-variant);
+  --nb-borde-flotante: 1px solid var(--m3c-outline-variant);
+  --nb-sombra-tarjeta: none;
+  --nb-sombra-flotante: 0 4px 16px color-mix(in srgb, var(--m3c-shadow) 18%, transparent);
+  --nb-sombra-dialogo: none;
+
+  /* Capas de estado e interacción */
+  --nb-estado-hover: 8%;
+  --nb-estado-foco: 12%;
+  --nb-estado-presionado: 12%;
+  --nb-estado-deshabilitado: 0.38;
+
+  /* Foco accesible */
+  --nb-foco-grosor: 3px;
+  --nb-foco-desfase: 3px;
+}
+
+:root[data-movimiento='reducido'] {
+  --nb-duracion-corta: 0ms;
+  --nb-duracion-media: 0ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --nb-duracion-corta: 0ms;
+    --nb-duracion-media: 0ms;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html {
+  background: var(--nb-fondo-ventana);
+}
+
+input,
+textarea,
+[contenteditable='true'],
+[data-seleccionable='true'] {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+img,
+svg {
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+
+body {
+  font-family: var(--nb-font-ui);
+  font-size: var(--nb-texto-md);
+  line-height: 1.45;
+  color: var(--m3c-on-surface);
+  background: var(--nb-fondo-ventana);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: var(--nb-tracking-titulo);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+::-webkit-scrollbar {
+  width: 0.625rem;
+  height: 0.625rem;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 0.1875rem solid transparent;
+  border-radius: var(--nb-radio-pleno);
+  background: color-mix(in srgb, var(--m3c-on-surface) 22%, transparent);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--m3c-primary) 65%, transparent);
+}
+
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--m3c-primary);
+}
+
+:focus-visible {
+  outline: var(--nb-foco-grosor) solid var(--m3c-primary);
+  outline-offset: var(--nb-foco-desfase);
+}
+
+.nb-solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+:root[data-style][data-paper='true'],
+:root[data-paper='true'] {
+  --nb-fondo-ventana: var(--m3c-surface);
+  --nb-sombra-lateral: none;
+  --nb-sombra-tarjeta: none;
+  --nb-sombra-flotante: none;
+  --nb-sombra-dialogo: none;
+}
+
+/*
+ * Tokens del lenguaje Material (auditoría unificada de NB_Books, NB_Sound, NB_SelfCare y m3-svelte).
+ * Se aplica por defecto y explícitamente bajo `:root[data-style='material']`.
+ */
+
+:root,
+:root[data-style='material'] {
+  /* Escala completa de formas (10 niveles) */
+  --m3-shape-none: 0;
+  --m3-shape-extra-small: 0.25rem;
+  --m3-shape-small: 0.5rem;
+  --m3-shape-medium: 0.75rem;
+  --m3-shape-large: 1rem;
+  --m3-shape-large-increased: 1.25rem;
+  --m3-shape-extra-large: 1.75rem;
+  --m3-shape-extra-extra-large: 3rem;
+  --m3-shape-full: 999px;
+
+  /* Niveles de elevación (0-5) sin dependencia de backdrop-filter */
+  --m3-elevation-0: none;
+  --m3-elevation-1:
+    0 1px 2px 0 color-mix(in srgb, var(--m3c-shadow) 26%, transparent),
+    0 1px 3px 1px color-mix(in srgb, var(--m3c-shadow) 14%, transparent);
+  --m3-elevation-2:
+    0 1px 2px 0 color-mix(in srgb, var(--m3c-shadow) 28%, transparent),
+    0 2px 6px 2px color-mix(in srgb, var(--m3c-shadow) 14%, transparent);
+  --m3-elevation-3:
+    0 1px 3px 0 color-mix(in srgb, var(--m3c-shadow) 28%, transparent),
+    0 4px 8px 3px color-mix(in srgb, var(--m3c-shadow) 15%, transparent);
+  --m3-elevation-4:
+    0 2px 3px 0 color-mix(in srgb, var(--m3c-shadow) 30%, transparent),
+    0 6px 10px 4px color-mix(in srgb, var(--m3c-shadow) 16%, transparent);
+  --m3-elevation-5:
+    0 4px 4px 0 color-mix(in srgb, var(--m3c-shadow) 30%, transparent),
+    0 8px 12px 6px color-mix(in srgb, var(--m3c-shadow) 16%, transparent);
+
+  /* Curvas y tiempos */
+  --nb-duracion-corta: 120ms;
+  --nb-duracion-media: 220ms;
+  --nb-curva: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Roles estructurales */
+  --nb-ancho-lateral: 15rem;
+  --nb-alto-superior: 4rem;
+  --nb-tracking-titulo: 0em;
+  --nb-radio-control: var(--m3-shape-full);
+  --nb-radio-nav: var(--m3-shape-full);
+  --nb-radio-busqueda: var(--m3-shape-full);
+  --nb-radio-segmentado: var(--m3-shape-full);
+  --nb-radio-segmento: var(--m3-shape-full);
+  --nb-radio-campo: var(--m3-shape-medium);
+  --nb-radio-tarjeta: var(--m3-shape-large);
+  --nb-radio-hero: var(--m3-shape-extra-large);
+  --nb-radio-dialogo: var(--m3-shape-extra-large);
+  --nb-radio-popover: var(--m3-shape-medium);
+  --nb-radio-lienzo: var(--m3-shape-extra-large);
+  --nb-margen-carcasa: 0 1rem 1rem 0;
+
+  /* Superficies y bordes */
+  --nb-fondo-ventana: var(--m3c-surface);
+  --nb-fondo-lateral: var(--m3c-surface);
+  --nb-margen-lateral: 0;
+  --nb-radio-lateral: 0;
+  --nb-borde-lateral: 0 solid transparent;
+  --nb-sombra-lateral: none;
+  --nb-fondo-lienzo: var(--m3c-surface-container-low);
+  --nb-borde-lienzo: 0 solid transparent;
+  --nb-borde-tarjeta: 0 solid transparent;
+  --nb-borde-control: 1px solid var(--m3c-outline-variant);
+  --nb-borde-flotante: 1px solid var(--m3c-outline-variant);
+  --nb-sombra-tarjeta: none;
+  --nb-sombra-flotante: var(--m3-elevation-2);
+  --nb-sombra-dialogo: var(--m3-elevation-3);
+
+  /* Capas de estado */
+  --nb-estado-hover: 8%;
+  --nb-estado-foco: 12%;
+  --nb-estado-presionado: 12%;
+  --nb-estado-deshabilitado: 0.38;
+
+  /* Foco */
+  --nb-foco-grosor: 3px;
+  --nb-foco-desfase: 3px;
+}
+
+/*
+ * Tokens del lenguaje Cupertino (isla lateral flotante, cápsulas de barra y tarjetas agrupadas).
+ * Opaco y rápido en WebKitGTK; sin `backdrop-filter` permanente.
+ */
+
+:root[data-style='cupertino'] {
+  --nb-ancho-lateral: 14.5rem;
+  --nb-alto-superior: 3.5rem;
+  --nb-tracking-titulo: -0.018em;
+
+  --nb-duracion-corta: 120ms;
+  --nb-duracion-media: 200ms;
+  --nb-curva: cubic-bezier(0.25, 0.1, 0.25, 1);
+
+  /* Geometría por rol */
+  --nb-radio-control: 0.5rem;
+  --nb-radio-nav: 0.625rem;
+  --nb-radio-busqueda: 999px;
+  --nb-radio-segmentado: 999px;
+  --nb-radio-segmento: 999px;
+  --nb-radio-campo: 0.5rem;
+  --nb-radio-tarjeta: 0.875rem;
+  --nb-radio-hero: 0.875rem;
+  --nb-radio-dialogo: 1rem;
+  --nb-radio-popover: 0.75rem;
+  --nb-radio-lienzo: 0;
+  --nb-margen-carcasa: 0;
+
+  /* Superficies, borde fino y realce especular superior */
+  --nb-fondo-ventana: var(--m3c-surface-container-low);
+  --nb-fondo-lateral: color-mix(
+    in srgb,
+    var(--m3c-surface-container-high) 88%,
+    var(--m3c-primary-container) 12%
+  );
+  --nb-margen-lateral: 0.75rem 0 0.75rem 0.75rem;
+  --nb-radio-lateral: 1.125rem;
+  --nb-borde-lateral: 1px solid color-mix(in srgb, var(--m3c-outline-variant) 75%, transparent);
+  --nb-sombra-lateral:
+    inset 0 1px 0 color-mix(in srgb, var(--m3c-on-surface) 8%, transparent),
+    0 10px 28px color-mix(in srgb, var(--m3c-shadow) 20%, transparent);
+
+  --nb-fondo-lienzo: transparent;
+  --nb-borde-lienzo: 0 solid transparent;
+  --nb-borde-tarjeta: 1px solid color-mix(in srgb, var(--m3c-outline-variant) 58%, transparent);
+  --nb-borde-control: 1px solid color-mix(in srgb, var(--m3c-outline) 62%, transparent);
+  --nb-borde-flotante: 1px solid color-mix(in srgb, var(--m3c-outline) 64%, transparent);
+
+  --nb-sombra-tarjeta:
+    inset 0 1px 0 color-mix(in srgb, var(--m3c-on-surface) 6%, transparent),
+    0 1px 2px color-mix(in srgb, var(--m3c-shadow) 9%, transparent);
+  --nb-sombra-flotante:
+    inset 0 1px 0 color-mix(in srgb, var(--m3c-on-surface) 8%, transparent),
+    0 12px 32px color-mix(in srgb, var(--m3c-shadow) 26%, transparent);
+  --nb-sombra-dialogo:
+    inset 0 1px 0 color-mix(in srgb, var(--m3c-on-surface) 10%, transparent),
+    0 22px 54px color-mix(in srgb, var(--m3c-shadow) 34%, transparent);
+
+  /* Foco */
+  --nb-foco-grosor: 2px;
+  --nb-foco-desfase: 2px;
+}
+
+/*
+ * Tokens del lenguaje Fluent (superficie ambiental continua, radios 4/6/8 px y biseles de capa).
+ */
+
+:root[data-style='fluent'] {
+  --nb-ancho-lateral: 14.5rem;
+  --nb-alto-superior: 3.5rem;
+  --nb-tracking-titulo: -0.01em;
+
+  --nb-duracion-corta: 100ms;
+  --nb-duracion-media: 180ms;
+  --nb-curva: cubic-bezier(0.1, 0.9, 0.2, 1);
+
+  /* Geometría contextual 4 / 6 / 8 px */
+  --nb-radio-control: 0.25rem;
+  --nb-radio-nav: 0.25rem;
+  --nb-radio-busqueda: 0.25rem;
+  --nb-radio-segmentado: 0.25rem;
+  --nb-radio-segmento: 0.25rem;
+  --nb-radio-campo: 0.25rem;
+  --nb-radio-tarjeta: 0.375rem;
+  --nb-radio-hero: 0.375rem;
+  --nb-radio-dialogo: 0.5rem;
+  --nb-radio-popover: 0.5rem;
+  --nb-radio-lienzo: 0;
+  --nb-margen-carcasa: 0;
+
+  /* Fondo ambiental continuo y bordes de capa */
+  --nb-fondo-ventana: radial-gradient(
+    ellipse at 12% 0%,
+    color-mix(in srgb, var(--m3c-primary-container) 26%, var(--m3c-surface)),
+    var(--m3c-surface) 58%
+  );
+  --nb-fondo-lateral: transparent;
+  --nb-margen-lateral: 0;
+  --nb-radio-lateral: 0;
+  --nb-borde-lateral: 0 solid transparent;
+  --nb-sombra-lateral: none;
+
+  --nb-fondo-lienzo: transparent;
+  --nb-borde-lienzo: 0 solid transparent;
+  --nb-borde-tarjeta: 1px solid color-mix(in srgb, var(--m3c-outline-variant) 65%, transparent);
+  --nb-borde-control: 1px solid color-mix(in srgb, var(--m3c-outline) 72%, transparent);
+  --nb-borde-flotante: 1px solid color-mix(in srgb, var(--m3c-outline) 70%, transparent);
+
+  --nb-sombra-tarjeta: inset 0 1px 0 color-mix(in srgb, var(--m3c-on-surface) 6%, transparent);
+  --nb-sombra-flotante: 0 10px 28px color-mix(in srgb, var(--m3c-shadow) 28%, transparent);
+  --nb-sombra-dialogo: 0 18px 42px color-mix(in srgb, var(--m3c-shadow) 34%, transparent);
+
+  /* Foco */
+  --nb-foco-grosor: 2px;
+  --nb-foco-desfase: 1px;
+}
+
+:root {
+  --nb-font-ui: var(--ns-font-ui);
+}
+
+:root[data-style][data-movimiento='reducido'],
+:root[data-movimiento='reducido'] {
+  --nb-duracion-corta: 0ms;
+  --nb-duracion-media: 0ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  :root[data-style] {
+    --nb-duracion-corta: 0ms;
+    --nb-duracion-media: 0ms;
+  }
+}
