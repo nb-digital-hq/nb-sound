@@ -24,7 +24,7 @@ use crate::error::{NsError, NsResult};
 /// Los decodificadores de Symphonia más el de Opus, que Symphonia 0.6 no trae.
 /// Opus entra en el nivel de reserva: si una versión futura de Symphonia trae
 /// el suyo, ese gana sin tocar nada aquí.
-fn codecs() -> &'static symphonia::core::codecs::registry::CodecRegistry {
+pub(crate) fn registro() -> &'static symphonia::core::codecs::registry::CodecRegistry {
     static REGISTRO: std::sync::OnceLock<symphonia::core::codecs::registry::CodecRegistry> =
         std::sync::OnceLock::new();
     REGISTRO.get_or_init(|| {
@@ -37,6 +37,9 @@ fn codecs() -> &'static symphonia::core::codecs::registry::CodecRegistry {
     })
 }
 
+/// Lo que hay que decodificar antes del punto pedido en Opus (RFC 7845, 4.6).
+const CARRERA_OPUS: f64 = 0.08;
+
 /// Un archivo abierto y listo para leer.
 pub struct Decodificador {
     lector: Box<dyn FormatReader>,
@@ -48,6 +51,9 @@ pub struct Decodificador {
     entrelazado: Vec<f32>,
     /// Frames que hay que tirar tras una búsqueda para caer en el instante exacto.
     descartar: u64,
+    /// Los frames que Opus pone por delante de la canción (`pre-skip`). El
+    /// lector los cuenta en su reloj y ni él ni el decodificador los quitan.
+    retardo: u64,
     ganancia: f32,
     agotado: bool,
 }
@@ -104,9 +110,14 @@ impl Decodificador {
         let Some(CodecParameters::Audio(params)) = pista.codec_params.clone() else {
             return Err(NsError::FormatUnsupported);
         };
-        let decodificador = codecs()
+        let decodificador = registro()
             .make_audio_decoder(&params, &AudioDecoderOptions::default().gapless(true))
             .map_err(|e| error_de(&e))?;
+        let retardo = if params.codec == symphonia::core::codecs::audio::well_known::CODEC_ID_OPUS {
+            u64::from(pista.delay.unwrap_or(0))
+        } else {
+            0
+        };
         Ok(Self {
             lector,
             decodificador,
@@ -114,7 +125,8 @@ impl Decodificador {
             tasa: params.sample_rate.unwrap_or(44_100),
             sobrante: Vec::new(),
             entrelazado: Vec::new(),
-            descartar: 0,
+            descartar: retardo,
+            retardo,
             ganancia: 10f32.powf(ganancia_db / 20.0),
             agotado: false,
         })
@@ -128,7 +140,11 @@ impl Decodificador {
     ///
     /// [`NsError::AudioCorrupted`] si el archivo no admite la búsqueda.
     pub fn buscar(&mut self, segundos: f64) -> NsResult<u64> {
-        let tiempo = Time::try_from_secs_f64(segundos.max(0.0)).ok_or(NsError::Internal)?;
+        let destino = segundos.max(0.0) + self.retardo as f64 / f64::from(self.tasa);
+        // Opus tarda en asentarse tras un salto: se entra antes y se tira.
+        let carrera = if self.retardo > 0 { CARRERA_OPUS } else { 0.0 };
+        let desde = (destino - carrera).max(0.0);
+        let tiempo = Time::try_from_secs_f64(desde).ok_or(NsError::Internal)?;
         let buscado = match self.lector.seek(
             SeekMode::Accurate,
             SeekTo::Time {
@@ -152,10 +168,11 @@ impl Decodificador {
         self.decodificador.reset();
         self.sobrante.clear();
         self.agotado = false;
-        let requerido = buscado.required_ts.get().max(0) as u64;
+        let requerido = buscado.required_ts.get().max(0) as u64
+            + ((destino - desde) * f64::from(self.tasa)).round() as u64;
         let real = buscado.actual_ts.get().max(0) as u64;
         self.descartar = requerido.saturating_sub(real);
-        Ok(requerido)
+        Ok(requerido.saturating_sub(self.retardo))
     }
 
     /// Salta a un frame exacto. Pasar por segundos pierde un frame por redondeo
@@ -219,7 +236,26 @@ impl Decodificador {
             self.entrelazado.clear();
             buffer.copy_to_vec_interleaved(&mut self.entrelazado);
             let g = self.ganancia;
-            for frame in self.entrelazado.chunks_exact(canales) {
+            // El decodificador de Opus entrega también el relleno final que el
+            // contenedor manda quitar. Si algún día lo quita él, el paquete ya
+            // mide lo que dura y aquí no se recorta nada.
+            let hay = (self.entrelazado.len() / canales) as u64;
+            let (antes, dura, sobra) = (
+                paquete.trim_start.get(),
+                paquete.dur.get(),
+                paquete.trim_end.get(),
+            );
+            let (saltar, tomar) = if antes + dura + sobra == hay {
+                (antes as usize, dura as usize)
+            } else {
+                (0, hay as usize)
+            };
+            for frame in self
+                .entrelazado
+                .chunks_exact(canales)
+                .skip(saltar)
+                .take(tomar)
+            {
                 if self.descartar > 0 {
                     self.descartar -= 1;
                     continue;

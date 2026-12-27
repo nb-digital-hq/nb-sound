@@ -7,14 +7,14 @@ canciones de la biblioteca y transiciones de DJ.
 
 ## De la frase a la intención (`dj/intencion.rs`, `dj/ontologia.rs`)
 
-* La frase se normaliza (minúsculas, sin diacríticos) y se buscan **conceptos** de una ontología perceptual: géneros,
+- La frase se normaliza (minúsculas, sin diacríticos) y se buscan **conceptos** de una ontología perceptual: géneros,
   ánimos, energía, voces, momentos y estilos de transición. Cada concepto tiene alias en español, inglés y portugués
   y se traduce a votos sobre 24 ejes (energía, bailabilidad, melancolía, presencia vocal…).
-* Las **negaciones** ("sin", "no", "without", "sem") excluyen lo que viene detrás hasta un conector ("pero", "but",
+- Las **negaciones** ("sin", "no", "without", "sem") excluyen lo que viene detrás hasta un conector ("pero", "but",
   "com").
-* Con el agregado "Pedidos al DJ en tus palabras", la frase se lleva además a un vector con `all-MiniLM-L6-v2` y se
+- Con el agregado "Pedidos al DJ en tus palabras", la frase se lleva además a un vector con `all-MiniLM-L6-v2` y se
   compara con el de cada canción; esos vectores se calculan una vez y se guardan junto al agregado.
-* La curva de energía de la sesión (subida progresiva, olas, bajada, pico) sale de la frase o de la duración.
+- La curva de energía de la sesión (subida progresiva, olas, bajada, pico) sale de la frase o de la duración.
 
 ## De la intención a la sesión (`dj/planificador.rs`, `dj/constructor.rs`)
 
@@ -29,13 +29,13 @@ El planificador decide qué suena y en qué orden; el **intérprete** decide có
 cada transición genera alternativas y las compara con una utilidad de términos con nombre y procedencia
 (`inteligencia_musical/utilidad.rs`):
 
-* **Candidatos de salida y de entrada** a partir de la estructura de cada pista (`inteligencia_musical/puntos.rs`):
+- **Candidatos de salida y de entrada** a partir de la estructura de cada pista (`inteligencia_musical/puntos.rs`):
   las fronteras de sección y de frase, con un prior que sale de la práctica real de DJ (los cues caen cerca de una
   frontera unas 2,7 veces más que al azar, F0003), y el riesgo de cortar una frase cantada en ese compás. Los
   expertos discrepan en el compás exacto (F0004): se puntúan regiones, no un instante.
-* **Cada técnica** con sus condiciones: corte en un primer tiempo, fundido, quitar graves, barrido de filtros, capas
+- **Cada técnica** con sus condiciones: corte en un primer tiempo, fundido, quitar graves, barrido de filtros, capas
   con el instrumental y **mezcla larga sincronizada**.
-* **Términos de la utilidad**: frontera, frase cortada, dos voces a la vez (el defecto que más penaliza la escucha,
+- **Términos de la utilidad**: frontera, frase cortada, dos voces a la vez (el defecto que más penaliza la escucha,
   F0006), lo que se pierde de cada canción, tempo y armonía (más cuanto más largo el solape), la fase de la sesión, el
   solape típico del subgénero, la incertidumbre del pulso y la repetición del mismo gesto en las transiciones
   recientes. Los pesos son valores de partida conservadores, recalibrables; ninguno se presenta como medida de
@@ -57,10 +57,10 @@ Los DJ de música electrónica solapan mucho más que unos segundos (medianas de
 techno, F0012; `inteligencia_musical/priors.rs`). Un solape largo solo funciona con los pulsos en fase de principio a
 fin, así que la mezcla larga exige:
 
-* rejillas fiables en las dos pistas (pulso, primer tiempo y métrica) y un tempo sin abstención;
-* una diferencia de tempo de un 4 % como mucho, que se corrige con la **velocidad del plato** entrante, como el pitch
+- rejillas fiables en las dos pistas (pulso, primer tiempo y métrica) y un tempo sin abstención;
+- una diferencia de tempo de un 4 % como mucho, que se corrige con la **velocidad del plato** entrante, como el pitch
   de un plato real;
-* entrar con la frase que termina cuando termina la mezcla: la entrante llega a su sección justo al quedarse sola.
+- entrar con la frase que termina cuando termina la mezcla: la entrante llega a su sección justo al quedarse sola.
 
 El ejecutor (`dj/ejecutor.rs`) lleva la entrante a la velocidad que iguala los tempos y corrige su fase de compás
 con un lazo proporcional acotado a ±2 %; por debajo de 20 ms no corrige (es la desviación humana de un pulso,
@@ -78,16 +78,16 @@ limitador.
 
 ## Títulos, playlists y teléfono
 
-* **Lo pedido, lo entendido y lo visible.** El pedido (`peticion`) no cambia nunca; la intención es cómo se
+- **Lo pedido, lo entendido y lo visible.** El pedido (`peticion`) no cambia nunca; la intención es cómo se
   entendió; el **título** se genera de la intención (actividad, género, curva, `titulos.rs`) y el usuario lo cambia,
   con una descripción, sin regenerar nada. Las sesiones de antes reciben un título de compatibilidad sin que se
   reescriba su registro.
-* **La playlist de una sesión es su actuación.** "Guardar como playlist" crea una sola playlist enlazada a la sesión
+- **La playlist de una sesión es su actuación.** "Guardar como playlist" crea una sola playlist enlazada a la sesión
   (`playlists.dj_sesion_id`): suena mezclada como la sesión, sus canciones las mantiene el DJ y el usuario solo cambia
   su nombre y su descripción. La protección está en el puente y en la base: unos disparadores rechazan añadir,
   quitar o reordenar sus canciones salvo dentro de la transacción del DJ, que abre su permiso (`dj_escritura`) y lo
   cierra.
-* **En el teléfono** (`dj/actuacion.rs`), la actuación se renderiza entera con el mismo motor fuera de línea, las
+- **En el teléfono** (`dj/actuacion.rs`), la actuación se renderiza entera con el mismo motor fuera de línea, las
   mismas partituras y el mismo ejecutor, y se codifica a FLAC por bloques, con los capítulos de cada canción (dónde
   empieza y dónde pasa a mandar). Cada cambio de contenido sube la revisión de la sesión; un hilo de prioridad baja
   vuelve a renderizar, publica el archivo nuevo con otro nombre en una transacción y borra el anterior después.

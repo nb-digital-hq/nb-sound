@@ -11,6 +11,7 @@
   import { textos } from '#lib/i18n/index.ts';
   import { textosAparte } from '#lib/i18n/aparte.ts';
   import MenuSelector from '#lib/ui/MenuSelector.svelte';
+  import BotonPrivacidad from './BotonPrivacidad.svelte';
 
   const t = textos.ajustes;
   const a = textosAparte.privacidad;
@@ -49,6 +50,7 @@
       onchange={(e) => privacidad.servicio('proveedorIa', e.currentTarget.checked)}
     />
   </label>
+  {#if !privacidad.politica.general}<BotonPrivacidad />{/if}
 
   {#if privacidad.ia}
     {@const ia = privacidad.ia}

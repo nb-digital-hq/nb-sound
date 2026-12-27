@@ -8,14 +8,13 @@ use std::{
     fs::File,
     io::{Read, Write},
     num::NonZeroU32,
-    path::PathBuf,
 };
 
 #[cfg(target_os = "linux")]
 use std::{
     fs::DirBuilder,
     os::unix::fs::{DirBuilderExt, MetadataExt},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 #[cfg(windows)]

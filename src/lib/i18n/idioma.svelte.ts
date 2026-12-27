@@ -172,7 +172,10 @@ function aplicarEnDocumento(i: Idioma): void {
 export async function usarIdioma(valor: unknown): Promise<Idioma> {
   const elegido = esIdioma(valor) ? valor : IDIOMA_BASE;
   pedido = elegido;
-  await Promise.all(REGISTROS.map((r) => cargar(r, elegido)));
+  // Una pantalla diferida puede registrar el suyo durante la espera: se repite hasta tenerlos todos.
+  while (pedido === elegido && REGISTROS.some((r) => !r.cargados[elegido])) {
+    await Promise.all(REGISTROS.map((r) => cargar(r, elegido)));
+  }
   if (pedido === elegido) {
     actual = elegido;
     aplicarEnDocumento(elegido);

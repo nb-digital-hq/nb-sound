@@ -8,12 +8,17 @@
 //! - Token de sesión de 128 bits (`22` caracteres base64 URL-safe) en la URL del
 //!   QR (`/f/{token}`) validado en tiempo constante, más identificador opaco de
 //!   invitado en cookie `HttpOnly; SameSite=Strict`.
-//! - Cinco únicas rutas (`GET /f/{token}`, `GET /api/estado`, `GET /api/buscar`,
-//!   `POST /api/sugerir`, `GET /api/portada/{id}`): ningún archivo de audio,
-//!   ninguna orden de control del reproductor y ninguna escritura en SQLite.
+//! - Rutas cerradas: `GET /f/{token}`, `GET /api/estado`, `GET /api/buscar`,
+//!   `POST /api/sugerir`, `GET /api/portada/{id}` y, desde 1.1, las de la sala
+//!   ([`sala`]): `GET /api/sala`, `GET /api/letra`, `POST /api/turno`,
+//!   `POST /api/turno/salir`, `POST /api/reaccion` y `GET|POST /api/ciegas`.
+//!   Ningún archivo de audio, ninguna orden de control del reproductor y
+//!   ninguna escritura en SQLite.
 //! - Cuotas en memoria: máximo 3 sugerencias pendientes por invitado o IP,
 //!   enfriamiento de 10 s entre envíos, tope global de 50 sugerencias pendientes
-//!   y 30 peticiones por minuto por IP.
+//!   y 150 peticiones por minuto por IP (la página sondea la sala cada 2 s y el
+//!   estado cada 5 s para reaccionar en vivo: 42 por minuto sin contar
+//!   búsquedas, letras ni el juego).
 
 use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
@@ -40,6 +45,10 @@ use crate::movil::{self, Qr};
 use crate::paths::Rutas;
 use crate::portadas::{self, Clase, Peticion};
 
+#[path = "fiesta_sala.rs"]
+pub mod sala;
+pub use sala::{Dedicatoria, VistaSala};
+
 /// Rango de puertos separado de NB Sound Mobile (`8731..=8799`).
 pub const PUERTOS_FIESTA: RangeInclusive<u16> = 8831..=8899;
 
@@ -47,7 +56,7 @@ pub const PUERTOS_FIESTA: RangeInclusive<u16> = 8831..=8899;
 pub const MAX_PENDIENTES_POR_INVITADO: usize = 3;
 pub const MAX_PENDIENTES_GLOBAL: usize = 50;
 pub const ENFRIAMIENTO_SUGERENCIA: Duration = Duration::from_secs(10);
-pub const MAX_PETICIONES_POR_MINUTO: u32 = 30;
+pub const MAX_PETICIONES_POR_MINUTO: u32 = 150;
 pub const AUTOCIERRE_INACTIVIDAD: Duration = Duration::from_secs(2 * 3600);
 
 /// Una canción sugerida por un invitado durante la fiesta.
@@ -74,6 +83,20 @@ pub struct EstadoFiesta {
     pub aceptar_automaticamente: bool,
     pub sugerencias: Vec<SugerenciaFiesta>,
     pub bloqueados: u32,
+    /// Turnos de karaoke, reacciones y marcador de A ciegas.
+    pub sala: VistaSala,
+}
+
+/// El karaoke de la fiesta que suena (ver [`ServidorFiesta::karaoke`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "../../src/lib/bindings/")]
+#[serde(rename_all = "camelCase")]
+pub struct KaraokeFiesta {
+    #[ts(type = "number")]
+    pub pista_id: i64,
+    pub cantantes: Vec<sala::Cantante>,
+    /// Por línea de la letra: 0 o 1 (ese cantante) o 2 (los dos). Vacío con uno solo.
+    pub reparto: Vec<u8>,
 }
 
 #[derive(Debug, Clone)]
@@ -134,6 +157,17 @@ pub(crate) struct ContextoFiesta {
     memoria: Mutex<EstadoMemoria>,
     al_encolar: Arc<dyn Fn(i64) + Send + Sync>,
     avisar: Arc<dyn Fn() + Send + Sync>,
+    sala: sala::SalaCompartida,
+    radio: Mutex<sala::RadioSala>,
+    /// Las luces del concierto, y desde cuándo valen.
+    luces: Mutex<Option<(crate::concierto::luces::LucesConcierto, Instant)>>,
+    /// La partida de A ciegas del anfitrión, para jugarla desde los teléfonos.
+    juego: std::sync::OnceLock<Arc<Mutex<crate::a_ciegas::Juego>>>,
+    /// Quien lee las dedicatorias (el locutor).
+    al_dedicar: std::sync::OnceLock<Arc<dyn Fn(Dedicatoria) + Send + Sync>>,
+    /// Quien enseña las reacciones en la pantalla del anfitrión (el tipo, en
+    /// el orden de [`sala::REACCIONES`]).
+    pub(crate) al_reaccionar: std::sync::OnceLock<Arc<dyn Fn(u8) + Send + Sync>>,
 }
 
 struct EnMarchaFiesta {
@@ -222,6 +256,12 @@ impl ServidorFiesta {
                 memoria: Mutex::new(EstadoMemoria::nuevo(token)),
                 al_encolar: Arc::new(al_encolar),
                 avisar: Arc::new(avisar),
+                sala: Mutex::default(),
+                radio: Mutex::default(),
+                luces: Mutex::default(),
+                juego: std::sync::OnceLock::new(),
+                al_dedicar: std::sync::OnceLock::new(),
+                al_reaccionar: std::sync::OnceLock::new(),
             }),
             opciones,
             en_marcha: Mutex::new(None),
@@ -252,6 +292,13 @@ impl ServidorFiesta {
             let sonando = m.sonando.take();
             *m = EstadoMemoria::nuevo(nuevo_token);
             m.sonando = sonando;
+        }
+        {
+            let mut s = self.ctx.sala.lock().unwrap_or_else(PoisonError::into_inner);
+            let (pista, posicion) = (s.pista, s.posicion);
+            *s = sala::Sala::default();
+            s.pista = pista;
+            s.posicion = posicion;
         }
 
         let host = self.opciones.host.unwrap_or_else(ip_lan);
@@ -336,6 +383,7 @@ impl ServidorFiesta {
                 .unwrap_or_else(PoisonError::into_inner);
             *mem = EstadoMemoria::nuevo("inactivo".to_owned());
         }
+        *self.ctx.sala.lock().unwrap_or_else(PoisonError::into_inner) = sala::Sala::default();
         (self.ctx.avisar)();
         self.estado()
     }
@@ -397,6 +445,7 @@ impl ServidorFiesta {
         bloquear_invitado: bool,
     ) -> NsResult<EstadoFiesta> {
         let mut a_encolar: Option<i64> = None;
+        let mut descartada: Option<i64> = None;
         {
             let mut mem = self
                 .ctx
@@ -413,6 +462,7 @@ impl ServidorFiesta {
                     }
                 } else {
                     let quitada = mem.sugerencias.remove(pos);
+                    descartada = Some(quitada.pista.id);
                     if bloquear_invitado {
                         if let Some(ip) = mem.invitado_a_ip.get(&quitada.invitado_id).copied() {
                             mem.bloqueados_ip.insert(ip);
@@ -424,6 +474,15 @@ impl ServidorFiesta {
         }
         if let Some(id) = a_encolar {
             (self.ctx.al_encolar)(id);
+        }
+        // Una petición descartada no deja su dedicatoria esperando.
+        if let Some(id) = descartada {
+            let _ = self
+                .ctx
+                .sala
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .tomar_dedicatoria(id);
         }
         (self.ctx.avisar)();
         self.estado()
@@ -460,6 +519,198 @@ impl ServidorFiesta {
         self.actualizar_sonando(resumen);
     }
 
+    /// Comparte la partida de A ciegas con los invitados.
+    pub fn fijar_juego(&self, juego: Arc<Mutex<crate::a_ciegas::Juego>>) {
+        let _ = self.ctx.juego.set(juego);
+    }
+
+    /// Quién lee las dedicatorias cuando empieza su canción.
+    pub fn fijar_al_dedicar(&self, f: impl Fn(Dedicatoria) + Send + Sync + 'static) {
+        let _ = self.ctx.al_dedicar.set(Arc::new(f));
+    }
+
+    /// La ronda de A ciegas acabó (terminada, cerrada o sustituida por otra):
+    /// el marcador de los invitados vuelve a empezar.
+    pub fn terminar_ciegas(&self) {
+        self.ctx
+            .sala
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .terminar_ciegas();
+    }
+
+    /// El anfitrión acertó un reto de A ciegas en la aplicación: con la fiesta
+    /// en marcha, puntúa en el marcador de todos con su nombre (el del perfil)
+    /// o «Anfitrión».
+    pub fn acierto_anfitrion(&self, indice: u32, indicios: usize) {
+        if self
+            .en_marcha
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_none()
+        {
+            return;
+        }
+        let nombre = crate::preferencias::apariencia(&self.ctx.db)
+            .ok()
+            .and_then(|a| a.nombre_usuario)
+            .map(|n| n.trim().chars().take(24).collect::<String>())
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| sala::nombre_anfitrion().to_owned());
+        self.ctx
+            .sala
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .acierto_anfitrion(&nombre, indice, indicios);
+        (self.ctx.avisar)();
+    }
+
+    /// Quién enseña cada reacción de los invitados en la pantalla.
+    pub fn fijar_al_reaccionar(&self, f: impl Fn(u8) + Send + Sync + 'static) {
+        let _ = self.ctx.al_reaccionar.set(Arc::new(f));
+    }
+
+    /// Lo que cuenta el reproductor: qué suena, por dónde va y la radio. Si la
+    /// canción que empieza tenía dedicatoria, se lee.
+    pub fn actualizar_desde(&self, i: &crate::reproductor::Instantanea) {
+        self.actualizar_sonando_id(i.pista_id);
+        let sonando = i.estado == "reproduciendo";
+        let dedicatoria = {
+            let mut s = self.ctx.sala.lock().unwrap_or_else(PoisonError::into_inner);
+            let nueva = s.pista != i.pista_id;
+            // Otra canción, o la del turno acabó o se detuvo: ese karaoke terminó.
+            if nueva || matches!(i.estado.as_str(), "finalizada" | "detenido") {
+                let anterior = s.pista;
+                s.al_cambiar_pista(anterior);
+            }
+
+            s.pista = i.pista_id;
+            s.posicion = Some((i.posicion_seg, Instant::now(), sonando));
+            if nueva
+                && self
+                    .en_marcha
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .is_some()
+            {
+                i.pista_id.and_then(|p| s.tomar_dedicatoria(p))
+            } else {
+                None
+            }
+        };
+        {
+            let mut r = self
+                .ctx
+                .radio
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            if i.concierto.is_none() {
+                *self
+                    .ctx
+                    .luces
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner) = None;
+            }
+            r.titulo_vivo = i.radio.as_ref().and_then(|x| x.titulo_vivo.clone());
+            let id = i.radio.as_ref().and_then(|x| x.emisora_id);
+            if id != r.emisora_id || (id.is_some() && r.emisora.is_none()) {
+                r.emisora_id = id;
+                r.emisora = id
+                    .and_then(|id| crate::radio::emisoras::una(&self.ctx.db, id).ok())
+                    .map(|e| e.nombre);
+            }
+        }
+        if let (Some(d), Some(f)) = (dedicatoria, self.ctx.al_dedicar.get()) {
+            f(d);
+        }
+    }
+
+    /// Las luces del concierto que suena; `None` al acabar.
+    pub fn fijar_luces(&self, l: Option<crate::concierto::luces::LucesConcierto>) {
+        *self
+            .ctx
+            .luces
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = l.map(|l| (l, Instant::now()));
+    }
+
+    /// El anfitrión da paso al siguiente turno de karaoke.
+    #[must_use]
+    pub fn siguiente_turno(&self) -> Option<sala::Turno> {
+        let t = self
+            .ctx
+            .sala
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .siguiente_turno();
+        (self.ctx.avisar)();
+        t
+    }
+
+    pub fn quitar_turno(&self, id: u64) {
+        self.ctx
+            .sala
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .quitar_turno(id);
+        (self.ctx.avisar)();
+    }
+
+    /// El enlace de invitados de la sesión en marcha, sin QR (lo anuncia el estado remoto
+    /// a NB Sound Mobile como `fiesta_url`).
+    #[must_use]
+    pub fn enlace(&self) -> Option<String> {
+        let dir = self
+            .en_marcha
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .map(|e| e.direccion)?;
+        let token = self
+            .ctx
+            .memoria
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .token_sesion
+            .clone();
+        Some(format!("http://{}:{}/f/{token}", dir.ip(), dir.port()))
+    }
+
+    /// El karaoke de la fiesta que suena ahora, para pintarlo en el PC: quién
+    /// canta (alias y color) y de quién es cada línea. `None` sin turno en curso
+    /// para la canción que suena.
+    ///
+    /// # Errors
+    ///
+    /// Los de la base de datos.
+    pub fn karaoke(&self) -> NsResult<Option<KaraokeFiesta>> {
+        let (pista, cantantes) = {
+            let s = self.ctx.sala.lock().unwrap_or_else(PoisonError::into_inner);
+            let pista = s.pista;
+            let cantantes = s
+                .turnos
+                .iter()
+                .find(|t| t.estado == sala::EstadoTurno::Cantando && Some(t.pista_id) == pista)
+                .map(|t| t.cantantes.clone());
+            (pista, cantantes)
+        };
+        let (Some(pista), Some(cantantes)) = (pista, cantantes) else {
+            return Ok(None);
+        };
+        let (_, reparto) = sala::reparto_de(&self.ctx.db, pista, cantantes.len())?;
+        self.ctx
+            .sala
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .reparto
+            .clone_from(&reparto);
+        Ok(Some(KaraokeFiesta {
+            pista_id: pista,
+            cantantes,
+            reparto,
+        }))
+    }
+
     pub fn estado(&self) -> NsResult<EstadoFiesta> {
         let direccion = self
             .en_marcha
@@ -480,6 +731,7 @@ impl ServidorFiesta {
                 aceptar_automaticamente: false,
                 sugerencias: Vec::new(),
                 bloqueados: 0,
+                sala: sala::Sala::default().vista(),
             });
         };
         let url = format!("http://{}:{}/f/{}", dir.ip(), dir.port(), mem.token_sesion);
@@ -491,6 +743,12 @@ impl ServidorFiesta {
             aceptar_automaticamente: mem.aceptar_automaticamente,
             sugerencias: mem.sugerencias.clone(),
             bloqueados: mem.bloqueados_invitado.len() as u32,
+            sala: self
+                .ctx
+                .sala
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .vista(),
         })
     }
 }
@@ -504,6 +762,15 @@ pub(crate) fn rutas_http(ctx: Arc<ContextoFiesta>) -> Router {
         .route("/api/buscar", get(http_buscar))
         .route("/api/sugerir", post(http_sugerir))
         .route("/api/portada/{id}", get(http_portada))
+        .route("/api/sala", get(sala::http_sala))
+        .route("/api/letra", get(sala::http_letra))
+        .route("/api/turno", post(sala::http_turno))
+        .route("/api/turno/salir", post(sala::http_turno_salir))
+        .route("/api/reaccion", post(sala::http_reaccion))
+        .route(
+            "/api/ciegas",
+            get(sala::http_ciegas).post(sala::http_ciegas_intento),
+        )
         .with_state(ctx)
 }
 
@@ -745,16 +1012,20 @@ async fn http_buscar(
             texto: if q.is_empty() { None } else { Some(q) },
             favoritas: false,
             sin_verificar: false,
-            para_cantar: None,
+            sin_versiones: None,
+            con: None,
             album_id: None,
             artista_id: None,
             orden: OrdenPistas::MasReproducidas,
         };
-        biblioteca::pistas(&db, &consulta, 0, 25)
+        let pagina = biblioteca::pistas(&db, &consulta, 0, 25)?;
+        let ids: Vec<i64> = pagina.pistas.iter().map(|p| p.id).collect();
+        let cantables = biblioteca::con_instrumental(&db, &ids)?;
+        Ok::<_, crate::error::NsError>((pagina, cantables))
     })
     .await;
 
-    let Ok(Ok(pagina)) = resultado else {
+    let Ok(Ok((pagina, cantables))) = resultado else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
     let pistas: Vec<_> = pagina
@@ -768,6 +1039,7 @@ async fn http_buscar(
                 "album": p.album,
                 "duracionSeg": p.duracion_seg,
                 "tienePortada": p.tiene_portada,
+                "karaoke": cantables.contains(&p.id),
             })
         })
         .collect();
@@ -787,6 +1059,8 @@ async fn http_buscar(
 struct CuerpoSugerir {
     pista_id: i64,
     alias: Option<String>,
+    /// Una dedicatoria que el locutor leerá al empezar la canción.
+    dedicatoria: Option<String>,
 }
 
 async fn http_sugerir(
@@ -800,7 +1074,7 @@ async fn http_sugerir(
         Ok(i) => i,
         Err(code) => return code.into_response(),
     };
-    if body.len() > 512 {
+    if body.len() > 1024 {
         return StatusCode::PAYLOAD_TOO_LARGE.into_response();
     }
     let Ok(pedido) = serde_json::from_slice::<CuerpoSugerir>(&body) else {
@@ -810,6 +1084,23 @@ async fn http_sugerir(
         .alias
         .map(|a| a.trim().chars().take(24).collect::<String>())
         .filter(|a| !a.is_empty());
+    let dedicatoria = pedido
+        .dedicatoria
+        .as_deref()
+        .map(|d| {
+            d.chars()
+                .filter(|c| !c.is_control())
+                .take(80)
+                .collect::<String>()
+                .trim()
+                .to_owned()
+        })
+        .filter(|d| !d.is_empty())
+        .map(|mensaje| Dedicatoria {
+            pista_id: pedido.pista_id,
+            de: alias.clone().unwrap_or_default(),
+            mensaje,
+        });
 
     // Comprobación previa de cuotas en memoria antes de tocar SQLite.
     {
@@ -842,6 +1133,14 @@ async fn http_sugerir(
             .iter()
             .any(|s| !s.aceptada && s.pista.id == pedido.pista_id)
         {
+            // Otro ya la pidió: la dedicatoria se guarda igual.
+            drop(mem);
+            if let Some(d) = dedicatoria {
+                ctx.sala
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .dedicar(d);
+            }
             return (
                 StatusCode::OK,
                 [(
@@ -882,6 +1181,12 @@ async fn http_sugerir(
         auto
     };
 
+    if let Some(d) = dedicatoria {
+        ctx.sala
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .dedicar(d);
+    }
     if auto {
         (ctx.al_encolar)(pista_id);
     }
@@ -932,164 +1237,9 @@ async fn http_portada(
         .into_response()
 }
 
-const PAGINA_INVITADO_HTML: &str = r#"<!doctype html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NB Sound · Modo fiesta</title>
-  <style>
-    :root { color-scheme: dark; }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; padding: 16px;
-      background: #0d0f14; color: #f3f5f9;
-      font-family: system-ui, -apple-system, sans-serif;
-      max-width: 540px; margin-inline: auto;
-    }
-    h1 { font-size: 1.25rem; margin: 0 0 4px; color: #e8a849; }
-    p.sub { margin: 0 0 14px; font-size: 0.85rem; color: #9aa3b8; }
-    .tarjeta {
-      background: #171b26; border: 1px solid #262c3d;
-      border-radius: 12px; padding: 12px; margin-bottom: 14px;
-    }
-    .etiqueta { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: #e8a849; font-weight: 700; }
-    input {
-      width: 100%; padding: 10px 12px; border-radius: 10px;
-      border: 1px solid #2c3347; background: #11141d; color: #f3f5f9;
-      font-size: 0.95rem; margin-bottom: 8px;
-    }
-    ul { list-style: none; padding: 0; margin: 0; }
-    li {
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 10px; padding: 8px 0; border-bottom: 1px solid #202534;
-    }
-    li:last-child { border-bottom: none; }
-    .txt { min-width: 0; flex: 1; }
-    .txt strong, .txt span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .txt strong { font-size: 0.92rem; }
-    .txt span { font-size: 0.78rem; color: #9aa3b8; }
-    button {
-      border: none; border-radius: 999px; padding: 7px 14px;
-      background: #e8a849; color: #16120a; font-weight: 700; cursor: pointer;
-    }
-    button:disabled { opacity: 0.4; cursor: default; }
-    .aviso { font-size: 0.82rem; color: #e8a849; margin-top: 6px; min-height: 1.2em; }
-  </style>
-</head>
-<body>
-  <h1 data-t="titulo">NB Sound · Modo fiesta</h1>
-  <p class="sub" data-t="sub">Busca en la biblioteca y sugiere qué suena después.</p>
-  <div class="tarjeta" id="bloque-sonando">
-    <span class="etiqueta" data-t="sonando">Sonando ahora</span>
-    <div id="sonando-texto" style="margin-top:4px;font-weight:600" data-t="cargando">Cargando…</div>
-  </div>
-  <div class="tarjeta">
-    <input id="alias" maxlength="24" placeholder="Tu nombre (opcional)">
-    <input id="buscar" maxlength="100" placeholder="Buscar canción o artista…">
-    <div class="aviso" id="aviso"></div>
-    <ul id="resultados"></ul>
-  </div>
-  <div class="tarjeta">
-    <span class="etiqueta" data-t="sugerencias">Sugerencias de la fiesta</span>
-    <ul id="cola" style="margin-top:6px"></ul>
-  </div>
-  <script>
-    // Cada invitado ve la página en el idioma de su propio navegador, no en el
-    // del anfitrión: es su teléfono. Sin coincidencia, inglés; el español va en
-    // el marcado para que la página se lea aunque el script no llegue a correr.
-    const TEXTOS = {
-      es: { titulo: 'NB Sound · Modo fiesta', sub: 'Busca en la biblioteca y sugiere qué suena después.', sonando: 'Sonando ahora', cargando: 'Cargando…', sugerencias: 'Sugerencias de la fiesta', alias: 'Tu nombre (opcional)', buscar: 'Buscar canción o artista…', pausa: 'En pausa', por: 'por', enCola: 'En cola', pendiente: 'Pendiente', sugerir: 'Sugerir', espera: 'Espera unos segundos o a que se acepten tus sugerencias pendientes.', enviada: 'Sugerencia enviada.' },
-      en: { titulo: 'NB Sound · Party Mode', sub: 'Search the library and suggest what plays next.', sonando: 'Now playing', cargando: 'Loading…', sugerencias: 'Party suggestions', alias: 'Your name (optional)', buscar: 'Search for a song or artist…', pausa: 'Paused', por: 'by', enCola: 'In the queue', pendiente: 'Pending', sugerir: 'Suggest', espera: 'Wait a few seconds or until your pending suggestions are accepted.', enviada: 'Suggestion sent.' },
-      pt: { titulo: 'NB Sound · Modo Festa', sub: 'Pesquise na biblioteca e sugira o que toca depois.', sonando: 'Tocando agora', cargando: 'Carregando…', sugerencias: 'Sugestões da festa', alias: 'Seu nome (opcional)', buscar: 'Pesquisar música ou artista…', pausa: 'Em pausa', por: 'por', enCola: 'Na fila', pendiente: 'Pendente', sugerir: 'Sugerir', espera: 'Espere alguns segundos ou até que suas sugestões pendentes sejam aceitas.', enviada: 'Sugestão enviada.' }
-    };
-    const idioma = [...(navigator.languages || []), navigator.language]
-      .map(l => (l || '').slice(0, 2).toLowerCase())
-      .find(l => l in TEXTOS) || 'en';
-    const T = TEXTOS[idioma];
-    document.documentElement.lang = idioma;
-    document.title = T.titulo;
-    document.querySelectorAll('[data-t]').forEach(e => { e.textContent = T[e.dataset.t]; });
-    document.getElementById('alias').placeholder = T.alias;
-    document.getElementById('buscar').placeholder = T.buscar;
-
-    const qInput = document.getElementById('buscar');
-    const aliasInput = document.getElementById('alias');
-    const resUl = document.getElementById('resultados');
-    const colaUl = document.getElementById('cola');
-    const aviso = document.getElementById('aviso');
-    const sonando = document.getElementById('sonando-texto');
-
-    async function cargarEstado() {
-      const r = await fetch('/api/estado');
-      if (!r.ok) return;
-      const d = await r.json();
-      sonando.textContent = d.sonando ? (d.sonando.titulo + ' · ' + d.sonando.artista) : T.pausa;
-      colaUl.replaceChildren(...d.sugerencias.map(s => {
-        const li = document.createElement('li');
-        const div = document.createElement('div');
-        div.className = 'txt';
-        const st = document.createElement('strong');
-        st.textContent = s.titulo;
-        const sp = document.createElement('span');
-        sp.textContent = s.artista + (s.alias ? ' · ' + T.por + ' ' + s.alias : '') + ' · ' + (s.aceptada ? T.enCola : T.pendiente);
-        div.append(st, sp);
-        li.append(div);
-        return li;
-      }));
-    }
-
-    async function buscar() {
-      const q = qInput.value.trim();
-      const r = await fetch('/api/buscar?q=' + encodeURIComponent(q));
-      if (!r.ok) return;
-      const d = await r.json();
-      resUl.replaceChildren(...d.pistas.map(p => {
-        const li = document.createElement('li');
-        const div = document.createElement('div');
-        div.className = 'txt';
-        const st = document.createElement('strong');
-        st.textContent = p.titulo;
-        const sp = document.createElement('span');
-        sp.textContent = p.artista + ' · ' + p.album;
-        div.append(st, sp);
-        const btn = document.createElement('button');
-        btn.textContent = T.sugerir;
-        btn.onclick = () => sugerir(p.id, btn);
-        li.append(div, btn);
-        return li;
-      }));
-    }
-
-    async function sugerir(pistaId, btn) {
-      btn.disabled = true;
-      aviso.textContent = '';
-      const r = await fetch('/api/sugerir', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pistaId, alias: aliasInput.value.trim() || null })
-      });
-      if (r.status === 429) {
-        aviso.textContent = T.espera;
-      } else if (r.ok) {
-        aviso.textContent = T.enviada;
-        await cargarEstado();
-      }
-      setTimeout(() => { btn.disabled = false; }, 2000);
-    }
-
-    let timer;
-    qInput.addEventListener('input', () => {
-      clearTimeout(timer);
-      timer = setTimeout(buscar, 220);
-    });
-    cargarEstado();
-    buscar();
-    setInterval(cargarEstado, 5000);
-  </script>
-</body>
-</html>
-"#;
+/// La página de los invitados (rediseño 1.1): un solo archivo, sin recursos
+/// externos, en español, inglés y portugués según el idioma del teléfono.
+const PAGINA_INVITADO_HTML: &str = include_str!("fiesta_pagina.html");
 
 #[cfg(test)]
 mod tests {

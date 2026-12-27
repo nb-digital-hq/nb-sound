@@ -20,6 +20,7 @@
 
   let { children } = $props();
   onMount(protegerEscritorio);
+  onMount(() => void import('#lib/ui/sinPortada.ts').then((m) => m.vigilarPortadas()));
 
   if (import.meta.env.MODE === 'qa-fallo-js' && typeof window !== 'undefined') {
     throw new Error('fallo de JavaScript inducido por QA');

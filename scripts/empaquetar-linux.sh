@@ -28,7 +28,7 @@ podman run --rm \
   -e TAURI_SIGNING_PRIVATE_KEY_PASSWORD \
   "$IMAGEN" bash -euo pipefail -c '
     apt-get update -qq
-    apt-get install -y -qq curl ca-certificates build-essential pkg-config file xz-utils \
+    apt-get install -y -qq curl ca-certificates build-essential cmake pkg-config file xz-utils \
       libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libasound2-dev patchelf >/dev/null
     if ! command -v node >/dev/null; then
       curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null

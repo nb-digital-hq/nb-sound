@@ -37,6 +37,7 @@ const DE_FABRICA: Apariencia = {
   escala: 100,
   colorPorPortada: true,
   seguirEnBandeja: false,
+  mostrarVersiones: true,
   nombreUsuario: null,
   idioma: null
 };
@@ -148,6 +149,7 @@ class EstadoDeApariencia {
       | 'escala'
       | 'colorPorPortada'
       | 'seguirEnBandeja'
+      | 'mostrarVersiones'
       | 'nombreUsuario'
       | 'idioma'
   >(clave: K, valor: Apariencia[K]): Promise<void> {
@@ -158,6 +160,7 @@ class EstadoDeApariencia {
       escala: 'escala',
       colorPorPortada: 'color_por_portada',
       seguirEnBandeja: 'seguir_en_bandeja',
+      mostrarVersiones: 'mostrar_versiones',
       nombreUsuario: 'nombre_usuario',
       idioma: 'idioma'
     } as Record<K, string>;
@@ -185,6 +188,7 @@ class EstadoDeApariencia {
       return;
     }
     await guardarPreferencia(claves[clave], valor);
+    if (clave === 'mostrarVersiones') cambios.avisar();
     if (clave === 'idioma') {
       await usarIdioma(valor);
       this.actual = { ...this.actual, idioma: valor as Apariencia['idioma'] };

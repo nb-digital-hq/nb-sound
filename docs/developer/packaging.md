@@ -8,11 +8,11 @@
 El binario de NB Sound, la interfaz incrustada, `fpcalc`, ONNX Runtime para CPU, las fuentes, los iconos, `LICENSE`
 y `THIRD-PARTY-NOTICES.md`. Ni los modelos (son agregados) ni `ffmpeg`.
 
-| Plataforma | Paquetes | Notas |
-|---|---|---|
-| Linux x86-64 | `.deb`, `.rpm`, AppImage, `.tar.gz` | El `.tar.gz` es el árbol `usr/` del `.deb`, para distribuciones sin `dpkg` ni `rpm`; usa el WebKitGTK del sistema |
-| Windows x86-64 | `-setup.exe` (NSIS), `.msi` | Sin firma de Microsoft: SmartScreen avisa la primera vez. WebView2 se instala sin conexión si falta |
-| macOS Apple Silicon | `.dmg` | Sin firma de Apple ni notarización: macOS pide permitirla la primera vez. ONNX Runtime no publica binario para Intel |
+| Plataforma          | Paquetes                            | Notas                                                                                                                |
+| ------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Linux x86-64        | `.deb`, `.rpm`, AppImage, `.tar.gz` | El `.tar.gz` es el árbol `usr/` del `.deb`, para distribuciones sin `dpkg` ni `rpm`; usa el WebKitGTK del sistema    |
+| Windows x86-64      | `-setup.exe` (NSIS), `.msi`         | Sin firma de Microsoft: SmartScreen avisa la primera vez. WebView2 se instala sin conexión si falta                  |
+| macOS Apple Silicon | `.dmg`                              | Sin firma de Apple ni notarización: macOS pide permitirla la primera vez. ONNX Runtime no publica binario para Intel |
 
 Cada paquete de las tres plataformas lleva su firma minisign (`.sig`) para el actualizador.
 
@@ -37,6 +37,6 @@ como artefactos de la ejecución. Se descargan con `gh run download` y entran en
 
 ## Lo que se comprueba antes de publicar
 
-* Que el `.tar.gz` contiene `usr/bin/nb-sound`, `usr/bin/fpcalc`, `usr/lib/NB Sound/libonnxruntime.so` y el lanzador.
-* Que cada paquete tiene su `.sig` y que verifica contra la clave pública de `tauri.conf.json`.
-* Que la aplicación instalada desde el paquete arranca, importa, reproduce y conserva los datos al actualizar.
+- Que el `.tar.gz` contiene `usr/bin/nb-sound`, `usr/bin/fpcalc`, `usr/lib/NB Sound/libonnxruntime.so` y el lanzador.
+- Que cada paquete tiene su `.sig` y que verifica contra la clave pública de `tauri.conf.json`.
+- Que la aplicación instalada desde el paquete arranca, importa, reproduce y conserva los datos al actualizar.

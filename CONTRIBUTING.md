@@ -29,7 +29,7 @@ If you forgot to sign off, `git rebase --signoff origin/main` fixes the commits 
 
 ```bash
 pnpm install        # dependencies and Git hooks
-pnpm binarios       # fpcalc and ONNX Runtime, checked against their SHA-256
+pnpm binarios       # fpcalc, ONNX Runtime and the bundled models, checked against their SHA-256
 pnpm build          # the interface the runtime embeds
 pnpm tauri dev      # run the application
 ```

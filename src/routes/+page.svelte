@@ -15,10 +15,8 @@
     recordado,
     reproducirLista,
     reproducirPlaylist,
-    sorprendeme,
     urlPortada
   } from '#lib/core/ipc/index.ts';
-  import { notificar } from '#lib/core/notificaciones.svelte.ts';
   import { formatoTiempo, reproductor } from '#lib/core/reproductor.svelte.ts';
   import { textos } from '#lib/i18n/index.ts';
   import type { TextosSaludos } from '#lib/i18n/saludos.ts';
@@ -78,11 +76,6 @@
     }
   }
 
-  async function sorpresa() {
-    const p = await sorprendeme().catch(() => null);
-    if (p) notificar.informacion(t.sorprendeme(p.titulo, p.artista));
-  }
-
   function reproducir(ids: number[], desde = 0) {
     void reproductor.reproducirPistas(ids, desde);
   }
@@ -118,11 +111,6 @@
   {:else}
     <header class="saludo">
       <h1>{saludo}</h1>
-      {#if hayBiblioteca}
-        <button type="button" class="sorprendeme" onclick={sorpresa} title={t.sorprendemeAyuda}>
-          <Icon nombre="aleatorio" tamano={18} />{textos.reproductor.sorprendeme}
-        </button>
-      {/if}
     </header>
   {/if}
 
@@ -509,28 +497,6 @@
     font-weight: 800;
     line-height: 1.2;
     text-wrap: balance;
-  }
-
-  .sorprendeme {
-    display: inline-flex;
-    flex: 0 0 auto;
-    align-items: center;
-    gap: var(--ns-espacio-2);
-    height: 2.5rem;
-    padding: 0 var(--ns-espacio-5);
-    border: 1px solid color-mix(in srgb, var(--m3c-primary) 45%, transparent);
-    border-radius: var(--ns-radio-pleno);
-    background: color-mix(in srgb, var(--m3c-primary) 12%, transparent);
-    color: var(--m3c-primary);
-    font: inherit;
-    font-size: var(--ns-texto-sm);
-    font-weight: 700;
-    cursor: pointer;
-    transition: background var(--ns-duracion-corta) var(--ns-curva);
-  }
-
-  .sorprendeme:hover {
-    background: color-mix(in srgb, var(--m3c-primary) 22%, transparent);
   }
 
   /*

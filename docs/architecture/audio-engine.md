@@ -7,7 +7,7 @@ por el puente y recibe su estado por eventos.
 
 ## Recorrido de una canción
 
-1. **Decodificar.** Symphonia abre el archivo (MP3, FLAC, AAC-LC, ALAC, Vorbis, WAV) y entrega muestras en coma
+1. **Decodificar.** Symphonia abre el archivo (MP3, FLAC, AAC-LC, ALAC, Vorbis, Opus, WAV) y entrega muestras en coma
    flotante; si la tasa no es la de salida, `rubato` remuestrea. La búsqueda descarta los marcos sobrantes para
    caer en la muestra pedida (error menor de 10 ms en MP3 con VBR).
 2. **Sonoridad.** Si "Igualar el volumen entre canciones" está activo, la ganancia EBU R128 medida para la pista se
@@ -24,6 +24,7 @@ por el puente y recibe su estado por eventos.
    ([ADR-020](../adr/020-lyrics-intelligence-safe-mode.md)).
 5. **Ecualizador.** Diez campanas en la pista maestra con las 18 preselecciones de libVLC, corregidas para que la
    respuesta en cada centro sea la de la tabla. Mientras están planas no se calculan (`audio/banco.rs`).
+   Nunca suena a la vez que la cadena de Studio ([ADR-025](../adr/025-studio.md)).
 6. **Limitador.** Kira recorta a ±1,0; el motor deja margen y un limitador suave de pico al final.
 7. **Salida.** `cpal` sobre el dispositivo por defecto del sistema.
 
@@ -53,19 +54,19 @@ tenerlo entero en memoria.
 
 ## Controles del sistema
 
-* **Linux:** MPRIS (`mpris-server`), con reproducir, pausar, anterior, siguiente, aleatorio, repetición, volumen y
+- **Linux:** MPRIS (`mpris-server`), con reproducir, pausar, anterior, siguiente, aleatorio, repetición, volumen y
   metadatos con portada.
-* **Windows:** System Media Transport Controls (`souvlaki`).
-* **macOS:** `MPNowPlayingInfoCenter` (`souvlaki`).
-* **Bandeja:** reproducir o pausar, anterior, siguiente, mostrar la ventana y salir, en el idioma de la interfaz.
+- **Windows:** System Media Transport Controls (`souvlaki`).
+- **macOS:** `MPNowPlayingInfoCenter` (`souvlaki`).
+- **Bandeja:** reproducir o pausar, anterior, siguiente, mostrar la ventana y salir, en el idioma de la interfaz.
 
 Las teclas multimedia llegan por esos controles; los atajos de teclado son de la ventana.
 
 ## Lo que se mide
 
-| Propiedad | Límite | Prueba |
-|---|---|---|
-| Coste en reproducción normal | Menos del 2 % de un núcleo (medido: 0,5 %) | `audio::pruebas`, en `--release` |
-| Vacíos de búfer con todos los núcleos al 100 % | Cero en 10 minutos | `qa_audio` |
-| Deriva del karaoke | 0 muestras tras 5 minutos | `audio::pruebas` |
-| Ecualizador | ±0,5 dB de la tabla | `audio::pruebas` |
+| Propiedad                                      | Límite                                     | Prueba                           |
+| ---------------------------------------------- | ------------------------------------------ | -------------------------------- |
+| Coste en reproducción normal                   | Menos del 2 % de un núcleo (medido: 0,5 %) | `audio::pruebas`, en `--release` |
+| Vacíos de búfer con todos los núcleos al 100 % | Cero en 10 minutos                         | `qa_audio`                       |
+| Deriva del karaoke                             | 0 muestras tras 5 minutos                  | `audio::pruebas`                 |
+| Ecualizador                                    | ±0,5 dB de la tabla                        | `audio::pruebas`                 |

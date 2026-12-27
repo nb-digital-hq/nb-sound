@@ -14,6 +14,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { urlPortada } from '#lib/core/ipc/index.ts';
+  import { goto } from '$app/navigation';
   import {
     alProgresoMashup,
     alTerminarMashup,
@@ -32,9 +33,12 @@
     type Progreso,
     type VistaMashup
   } from '#lib/core/ipc/mashups.ts';
+  import { pistasResumen } from '#lib/core/ipc/index.ts';
   import { notificar } from '#lib/core/notificaciones.svelte.ts';
   import { formatoTiempo, reproductor } from '#lib/core/reproductor.svelte.ts';
   import { textosDj } from '#lib/i18n/dj.ts';
+  import { editor } from '#lib/ui/estudio/editor.svelte.ts';
+  import { estudio } from '#lib/ui/estudio/estado.svelte.ts';
   import Icon from '#lib/ui/Icon.svelte';
   import { caja, carriles as repartir } from './experiencias.ts';
 
@@ -197,6 +201,20 @@
       await mashupABiblioteca(mashupId);
       notificar.exito(t.anadido);
       cargar();
+    } catch {
+      notificar.error(t.error);
+    }
+  }
+
+  /** Un mashup se retoca como cualquier canción: primero, en la biblioteca. */
+  async function enEstudio() {
+    try {
+      const pista = await mashupABiblioteca(mashupId);
+      const [p] = await pistasResumen([pista]);
+      if (!p) return;
+      estudio.pestana = 'editor';
+      void editor.abrir(p);
+      await goto('/estudio');
     } catch {
       notificar.error(t.error);
     }
@@ -365,6 +383,9 @@
         </button>
         <button type="button" class="pildora" onclick={exportar}>
           <Icon nombre="exportar" tamano={16} />{t.exportar}
+        </button>
+        <button type="button" class="pildora" onclick={enEstudio}>
+          <Icon nombre="ecualizador" tamano={16} />{t.enEstudio}
         </button>
         {#if m.pistaId === null}
           <button type="button" class="pildora" onclick={aBiblioteca}>

@@ -5,7 +5,7 @@
 > [ADR-017](../adr/017-hub-persistent-authorization.md).
 
 NB Hub es el instalador y centro de mando de la suite NB Digital. NB Sound funciona igual sin él; con él,
-comparte una capacidad concreta y se deja instalar y actualizar.
+comparte la frecuencia de las copias, se deja instalar y actualizar y se integra con el resto de la suite.
 
 ## Lo que comparte: la frecuencia de las copias
 
@@ -14,17 +14,30 @@ sigue siendo el dueño: valida, guarda la preferencia y su revisión en una sola
 diciendo que el valor cambió desde otro control. Ninguna otra preferencia, archivo, reproducción ni restauración es
 accesible por ese enlace.
 
+## Lo que añade la 1.1
+
+Va por canales locales distintos del enlace anterior. La decisión y el detalle están en
+[ADR-023](../adr/023-suite-integration.md).
+
+- **Tablero:** NB Sound publica lo que suena y atiende pausar, siguiente, anterior, buscar y abrir. Un gesto repetido por
+  dos caminos en menos de 900 ms cuenta una vez.
+- **NB Spotlight:** responde con canciones de la biblioteca.
+- **Copias `.nbbackup`:** las automáticas van cifradas, con la clave que sirve NB Hub o con la frase escrita a mano.
+- **Modelos:** un solo almacén para la suite. Antes de descargar, NB Sound pregunta a NB Hub (`ResolveModel`) si ya tiene
+  el archivo, y comprueba su huella.
+- **Funciones con NB Books y NB SelfCare,** apagadas de fábrica.
+
 ## El enlace
 
-* **Iniciado por NB Hub.** Las credenciales llegan por un canal privado heredado del supervisor, nunca por
+- **Iniciado por NB Hub.** Las credenciales llegan por un canal privado heredado del supervisor, nunca por
   argumentos, entorno ni disco. El enlace caduca a los 15 minutos y se renueva por ese mismo canal
   ([ADR-014](../adr/014-hub-link-renewal.md)).
-* **NB Sound abierto por separado.** NB Sound publica un anuncio local con su aplicación, su PID, su protocolo
+- **NB Sound abierto por separado.** NB Sound publica un anuncio local con su aplicación, su PID, su protocolo
   y su punto de conexión, sin rutas ni datos de la biblioteca. NB Hub demuestra su identidad Ed25519 con un
   desafío de un solo uso y NB Sound pide consentimiento en su propia ventana.
-* **Autorizaciones recordadas** en `autorizaciones-hub.sqlite3`, fuera de la biblioteca y de la copia de
+- **Autorizaciones recordadas** en `autorizaciones-hub.sqlite3`, fuera de la biblioteca y de la copia de
   seguridad. Se revocan en Ajustes, NB Hub; revocar cierra al momento las sesiones de esa concesión.
-* **Una sola instancia.** Una segunda apertura activa la ventana existente en lugar de abrir otra autoridad.
+- **Una sola instancia.** Una segunda apertura activa la ventana existente en lugar de abrir otra autoridad.
 
 El transporte local en `nb_protocol::local` ofrece sockets Unix y Named Pipes en Windows. El identificador de
 perfil conserva los bytes de la ruta canónica en Unix y utiliza UTF-16LE en Windows, y el bloqueo de instancia

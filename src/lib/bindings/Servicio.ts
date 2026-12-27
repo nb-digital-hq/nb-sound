@@ -3,4 +3,4 @@
 /**
  * Un servicio externo. El orden es el de Ajustes > Privacidad.
  */
-export type Servicio = "acoustId" | "musicBrainz" | "coverArtArchive" | "itunes" | "lrclib" | "lyricsOvh" | "deezer" | "wikipedia" | "theAudioDb" | "proveedorIa" | "agregados" | "actualizaciones";
+export type Servicio = "acoustId" | "musicBrainz" | "coverArtArchive" | "itunes" | "lrclib" | "lyricsOvh" | "deezer" | "wikipedia" | "theAudioDb" | "radioBrowser" | "radioEnVivo" | "proveedorIa" | "agregados" | "actualizaciones";

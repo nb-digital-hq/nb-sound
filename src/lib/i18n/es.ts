@@ -25,6 +25,10 @@ export const es = {
     biblioteca: 'Biblioteca',
     playlists: 'Playlists',
     dj: 'DJ Privado',
+    radio: 'Radio',
+    estudio: 'Estudio',
+    musico: 'Modo músico',
+    concierto: 'Concierto',
     aCiegas: 'A ciegas',
     tuMusica: 'Tu música',
     ajustes: 'Ajustes',
@@ -67,6 +71,40 @@ export const es = {
     aCiegas: 'A ciegas',
     adivina: '¿Sabes cuál es?',
     mashup: 'DJ Mashups',
+    barra: {
+      enVivo: 'En vivo',
+      estadosVivo: {
+        conectando: 'Conectando…',
+        sonando: 'Sonando',
+        reconectando: 'Reconectando…',
+        caida: 'Sin señal'
+      },
+      radioEnVivo: 'Radio en vivo',
+      despues: (titulo: string) => `Después: ${titulo}`,
+      locutor: (texto: string) => `Al micro: ${texto}`,
+      alAire: 'Ver lo que está al aire',
+      volverAlDirecto: 'Volver al directo',
+      dejarRadio: 'Dejar la radio',
+      favorita: 'Añadir la emisora a favoritas',
+      quitarFavorita: 'Quitar la emisora de favoritas',
+      guardarTitulo: 'Guardar lo que suena',
+      tituloGuardado: 'Guardado en tus títulos de la radio.',
+      djPrivado: 'DJ Privado',
+      djPista: (n: number, total: number) => `Pista ${n} de ${total}`,
+      mezclando: (pct: number) => `Mezclando · ${pct} %`,
+      verSesion: 'Ver la sesión',
+      meGusta: 'Me gusta en esta sesión',
+      mezclarYa: 'Mezclar ya con la siguiente',
+      volverAnterior: 'Volver a la anterior',
+      verMashup: 'Ver el mashup',
+      verPartida: 'Volver a la partida',
+      callarFragmento: 'Callar el fragmento',
+      atras10: 'Atrás 10 segundos',
+      adelante10: 'Adelante 10 segundos',
+      aBiblioteca: 'Añadir a la biblioteca',
+      enBiblioteca: 'Añadido a la biblioteca.',
+      mashupDatos: (bpm: number) => `Mashup · ${bpm} BPM`
+    },
     eligeAlgo: 'Elige una canción para empezar',
     anterior: 'Anterior',
     siguiente: 'Siguiente',
@@ -77,7 +115,6 @@ export const es = {
     marcarFavorita: 'Añadir a favoritas',
     quitarFavorita: 'Quitar de favoritas',
     karaoke: 'Modo karaoke',
-    karaokePreparar: 'Preparar el karaoke de esta canción',
     // Los botones de tres estados dicen el estado y lo que hará la siguiente
     // pulsación: el color solo no basta para saber si es "esta" o "todas".
     karaokeModo: {
@@ -114,23 +151,13 @@ export const es = {
     pantallaCompleta: 'Pantalla completa',
     salirPantallaCompleta: 'Salir de pantalla completa',
     mini: 'Minirreproductor',
-    cerrarMini: 'Cerrar el minirreproductor',
-    volverDeMini: 'Volver a la ventana de NB Sound',
     progreso: 'Progreso de la canción',
     repeticion: {
       ninguno: 'Repetir',
       todo: 'Repetir la cola',
       uno: 'Repetir esta canción'
     },
-    destino: 'Dónde suena',
-    esteEquipo: 'Este equipo',
-    sonandoAqui: 'Sonando aquí',
-    controlandoDesde: (nombre: string) => `${nombre} lo está controlando`,
-    escucharEnElTelefono: 'Para escuchar en el teléfono, elígelo desde NB Sound Mobile.',
-    conectarTelefono: 'Conectar un teléfono',
-    masOpciones: 'Más opciones',
-    anadirAPlaylist: 'Añadir a una playlist',
-    sorprendeme: 'Sorpréndeme'
+    masOpciones: 'Más opciones'
   },
   biblioteca: {
     titulo: 'Biblioteca',
@@ -147,7 +174,12 @@ export const es = {
     buscar: 'Buscar por pista, artista, álbum o letra',
     favoritas: 'Favoritas',
     sinVerificar: 'Sin verificar',
-    paraCantar: 'Listas para cantar',
+    con: {
+      cantar: 'Listas para cantar',
+      letra: 'Con letra lista',
+      traducida: 'Traducidas',
+      voces: 'Quién canta'
+    },
     grupos: { todos: 'Todos', albumes: 'Álbumes', sencillos: 'Sencillos y EP' },
     favoritasEnCola: (n: number) =>
       n === 0
@@ -176,6 +208,12 @@ export const es = {
     },
     reproducir: 'Reproducir',
     anadirACola: 'Añadir a la cola',
+    crearVersion: 'Crear una versión',
+    crearVersiones: 'Crear versiones',
+    verAcordes: 'Ver acordes y partitura',
+    prepararAcordes: 'Preparar acordes y partituras',
+    verEnConcierto: 'Verlo en concierto',
+    hacerFestival: 'Hacer un festival',
     reproducirDespues: 'Reproducir a continuación',
     anadidasACola: (n: number) =>
       n === 1 ? 'Añadida a la cola' : `${n.toLocaleString('es')} canciones añadidas a la cola`,
@@ -190,28 +228,32 @@ export const es = {
     abrirArtista: 'Abrir artista',
     marcarFavorita: 'Marcar como favorita',
     quitarFavorita: 'Quitar de favoritas',
+    convertirEnEmisora: 'Convertir en emisora',
     masAcciones: 'Más acciones',
     sinVerificarInsignia: 'Sin verificar',
+    verCreditos: 'Ver créditos',
     completarDatos: 'Completar datos',
     editarDatos: 'Editar datos',
     mostrarEnExplorador: 'Mostrar en su carpeta',
     borrarCancion: 'Eliminar canción',
-    confirmarBorrarTitulo: '¿Eliminar canción?',
-    confirmarBorrarDetalle: (titulo: string) =>
-      `«${titulo}» saldrá de la biblioteca, de tus playlists y del móvil. Su archivo puede quedarse donde está o ir a la papelera, desde donde se recupera.`,
-    borrarSoloBiblioteca: 'Quitar de la biblioteca',
-    borrarTambienArchivo: 'Quitar y mover el archivo a la papelera',
-    borrada: (titulo: string) => `«${titulo}» ya no está en la biblioteca`,
-    borrarFallo: 'No se pudo quitar la canción. Su archivo no se tocó.',
     cancelar: 'Cancelar',
     sonando: 'Reproduciéndose actualmente',
     completando: 'Buscando sus datos',
-    completado: (r: { identificada: boolean; portada: boolean; letra: boolean }) => {
-      const nuevas = [r.portada && 'la portada', r.letra && 'la letra'].filter(Boolean);
+    completado: (r: {
+      identificada: boolean;
+      portada: boolean;
+      letra: boolean;
+      creditos: boolean;
+    }) => {
+      const nuevas = [
+        r.portada && 'la portada',
+        r.letra && 'la letra',
+        r.creditos && 'los créditos'
+      ].filter(Boolean);
       const anadidas =
         nuevas.length === 0
           ? ''
-          : `${nuevas.length === 1 ? 'Se añadió' : 'Se añadieron'} ${nuevas.join(' y ')}.`;
+          : `${nuevas.length === 1 && !r.creditos ? 'Se añadió' : 'Se añadieron'} ${nuevas.join(' y ')}.`;
       if (r.identificada) return `Identificada. ${anadidas}`.trim();
       return anadidas || 'No se encontró nada nuevo.';
     },
@@ -234,23 +276,9 @@ export const es = {
       aleatorio: 'Aleatorio',
       noEncontrado: 'Este álbum ya no está en la biblioteca.',
       masDe: (artista: string) => `Más de ${artista}`
-    },
-    artista: {
-      tipo: 'Artista',
-      populares: 'Populares',
-      mostrarMas: 'Mostrar más',
-      mostrarMenos: 'Mostrar menos',
-      albumes: 'Álbumes',
-      sencillos: 'Sencillos y EP',
-      canciones: 'Todas sus canciones',
-      aleatorio: 'Aleatorio',
-      resumen: (albumes: number, pistas: number) =>
-        `${albumes === 1 ? '1 álbum' : `${albumes} álbumes`} · ${pistas === 1 ? '1 pista' : `${pistas} pistas`}`,
-      noEncontrado: 'Este artista ya no está en la biblioteca.'
     }
   },
   inicio: {
-    sorprendemeAyuda: 'Pon una canción tuya que hace tiempo no suena (D)',
     pistas: 'Pistas',
     artistas: 'Artistas',
     albumes: 'Álbumes',
@@ -283,63 +311,6 @@ export const es = {
     masEscuchados: 'Tus 10 álbumes más escuchados',
     masEscuchadosSub: 'Los discos que más han pasado por reproducción.',
     sorprendeme: (titulo: string, artista: string) => `Sorpréndeme: «${titulo}» de ${artista}`
-  },
-  tuMusica: {
-    fotoInvalida: 'Esa imagen no se pudo usar. Elige un PNG o un JPG.',
-    identidad: 'Tu identidad musical',
-    anonimo: 'Tu música',
-    cambiarNombre: 'Cambiar tu nombre',
-    nombreMarcador: 'Cómo quieres que te llame',
-    resumen: (r: number, d: number, b: number) =>
-      `${r.toLocaleString('es')} reproducciones · ${d.toLocaleString('es')} pistas distintas de ${b.toLocaleString('es')} en biblioteca.`,
-    anioFavorito: (a: number) => `Año favorito: ${a}`,
-    horaPico: (h: string) => `Hora pico: ${h}`,
-    diasActivos: (n: number) => (n === 1 ? '1 día activo este mes' : `${n} días activos este mes`),
-    esencia: 'Reproducir tu esencia',
-    actualizar: 'Actualizar',
-    actividad: 'Tu actividad',
-    actividadSub: 'Lo que tu historial local dice de ti.',
-    escuchadas: 'Pistas escuchadas',
-    artistas: 'Artistas distintos',
-    albumes: 'Álbumes distintos',
-    tiempo: 'Tiempo escuchado',
-    animo: 'Mood del día',
-    sinEscuchasHoy: 'Todavía no has escuchado nada hoy.',
-    escuchasHoy: (n: number) =>
-      n === 1 ? '1 pista reproducida hoy.' : `${n} pistas reproducidas hoy.`,
-    mes: 'Actividad del mes',
-    leyenda: { nada: 'Sin escuchas', poco: '1–5', medio: '6–15', mucho: '16+' },
-    dia: (d: number, n: number) => `Día ${d}: ${n === 1 ? '1 escucha' : `${n} escuchas`}`,
-    querido: 'Lo que más has querido',
-    queridoSub: 'Tus tops según el historial. Álbum o artista llevan a su vista en la biblioteca.',
-    topCanciones: 'Top canciones',
-    topAlbumes: 'Top álbumes',
-    topArtistas: 'Top artistas',
-    vacio: 'Escucha música y aquí aparecerá lo que tu historial dice de ti.'
-  },
-  cola: {
-    titulo: 'Cola de reproducción',
-    vaciar: 'Vaciar',
-    vacia: 'La cola está vacía. Reproduce algo o añádelo desde tu biblioteca.',
-    sonando: 'Sonando',
-    pausada: 'Pausada',
-    reproducir: (t: string) => `Reproducir ${t}`,
-    quitar: (t: string) => `Quitar ${t} de la cola`,
-    moverConTeclado: 'Alt+Arriba y Alt+Abajo para mover'
-  },
-  reproduciendo: {
-    titulo: 'Reproduciendo',
-    volver: 'Volver',
-    karaoke: 'Karaoke: canta tú',
-    album: (a: string) => `Álbum · ${a}`,
-    anio: (a: number) => `Año · ${a}`,
-    duracion: (d: string) => `Duración · ${d}`,
-    letras: 'Letras',
-    sinLetra: 'Esta canción no tiene letra guardada.',
-    nadaSonando: 'No suena nada. Elige una canción en tu biblioteca.',
-    irA: (t: string) => `Ir a ${t}`,
-    verLetras: 'Ver letras',
-    verPortada: 'Ver portada'
   },
   playlists: {
     titulo: 'Playlists',
@@ -485,9 +456,7 @@ export const es = {
     carpeta: 'Carpeta de tu música',
     sinCarpeta: 'Todavía no hay carpeta. La eliges al importar música.',
     nombre: 'Tu nombre',
-    nombreAyuda: 'Lo usa Inicio para saludarte.',
     fotoPerfil: 'Foto de perfil',
-    fotoPerfilAyuda: 'Imagen visible en tu perfil y estadísticas personales.',
     cambiarFoto: 'Cambiar imagen',
     normalizar: 'Igualar el volumen entre canciones',
     normalizarAyuda:
@@ -495,16 +464,7 @@ export const es = {
     seguirEnBandeja: 'Seguir en la bandeja al cerrar',
     seguirEnBandejaAyuda:
       'Cerrar la ventana la esconde y la música sigue; vuelve o sal desde el icono de NB Sound en la bandeja. Sin bandeja, cerrar cierra NB Sound.',
-    ecualizador: 'Ecualizador',
-    ecualizadorActivo: 'Ecualizador activo',
-    preseleccion: 'Preselección',
-    personalizado: 'Personalizado',
-    preamp: 'Preamplificación',
-    banda: (hz: string) => `Banda de ${hz}`,
     tema: 'Tema',
-    temasOscuros: 'Temas oscuros',
-    temasClaros: 'Temas claros',
-    temasEspeciales: 'Alto contraste y OLED',
     tipografia: 'Tipografía',
     escala: 'Tamaño de la interfaz',
     porcentaje: (n: number) => `${n} %`,
@@ -520,7 +480,9 @@ export const es = {
     agregados: 'Agregados',
     modoSeguro: 'Modo seguro',
     karaoke: 'Karaoke',
+    voces: 'Voces',
     privacidad: 'Privacidad y servicios en línea',
+    irAPrivacidad: 'Ir a privacidad',
     ia: 'Inteligencia artificial'
   },
   importacion: {
@@ -555,82 +517,6 @@ export const es = {
       n === 1 ? '1 archivo pendiente por revisar' : `${n} archivos pendientes por revisar`,
     sinPendientes: 'Todo el contenido catalogado sin incidencias'
   },
-  porRevisar: {
-    titulo: 'Por revisar',
-    subtitulo:
-      'Canciones que NB Sound no pudo confirmar solo. Están agrupadas por lo que les pasa, con lo que suele convenir a la vista.',
-    resumen: 'Qué les pasa',
-    vacioTitulo: 'Nada por revisar',
-    vacio: 'Todo lo que importaste está en tu biblioteca.',
-    cuenta: (n: number) =>
-      n === 1 ? '1 canción espera tu decisión' : `${n} canciones esperan tu decisión`,
-    enCurso: (hechas: number, total: number) =>
-      `Trabajando… ${hechas.toLocaleString('es')} de ${total.toLocaleString('es')}`,
-    /** Cada grupo dice su motivo una vez; las filas ya no lo repiten. */
-    grupos: {
-      elegir: {
-        titulo: '¿Es la versión correcta?',
-        ayuda: 'Encontramos cómo se llaman, pero no estamos seguros. Confirma la que es.'
-      },
-      sinConfirmar: {
-        titulo: 'Sin confirmar',
-        ayuda: 'Traen sus datos, pero ninguna fuente los confirma.'
-      },
-      noEncontradas: {
-        titulo: 'No las encontramos',
-        ayuda: 'Ninguna fuente las conoce. Puedes importarlas con lo que traen.'
-      },
-      repetidas: {
-        titulo: 'Ya las tienes',
-        ayuda: 'Son copias de canciones que ya están en tu biblioteca.'
-      },
-      fallidas: {
-        titulo: 'No se pudieron guardar',
-        ayuda: 'Algo falló al escribir sus datos en el archivo.'
-      },
-      danadas: {
-        titulo: 'Archivos dañados',
-        ayuda: 'Están incompletos o no se pueden leer.'
-      }
-    },
-    esEsta: 'Es esta',
-    verMas: (n: number) => (n === 1 ? 'Otra versión' : `Otras ${n} versiones`),
-    verMenos: 'Menos versiones',
-    importar: 'Importar',
-    importarTalCual: 'Importar tal como está',
-    importarGrupo: (n: number) => (n === 1 ? 'Importar' : `Importar las ${n}`),
-    importarTodas: 'Importar todas tal como están',
-    descartar: 'Descartar',
-    descartarGrupo: (n: number) => (n === 1 ? 'Descartar' : `Descartar las ${n}`),
-    descartarTodas: 'Descartar todas',
-    reintentar: 'Reintentar',
-    reintentarGrupo: (n: number) => (n === 1 ? 'Reintentar' : `Reintentar las ${n}`),
-    buscarDeNuevo: 'Buscar de nuevo',
-    masAcciones: 'Más acciones',
-    sinEtiquetas: 'Sin etiquetas',
-    yaEsta: (cual: string) => `Ya está como ${cual}`,
-    importada: 'Importada sin verificar.',
-    importadas: (n: number) => (n === 1 ? '1 canción importada.' : `${n} canciones importadas.`),
-    elegida: 'Importada con sus datos.',
-    descartadas: (n: number) =>
-      n === 1 ? 'Enviada a la papelera.' : `${n} archivos enviados a la papelera.`,
-    reintentando: 'Se vuelve a buscar.',
-    confirmarImportar: (n: number) =>
-      n === 1 ? '¿Importar 1 canción sin verificar?' : `¿Importar ${n} canciones sin verificar?`,
-    faltara: 'Entrarán con los datos que traen. Les faltará:',
-    falta: { portada: 'portada', letra: 'letra', album: 'álbum', anio: 'año' } as Record<
-      string,
-      string
-    >,
-    nadaFalta: 'Entrarán con los datos que traen.',
-    confirmarDescartar: (n: number) =>
-      n === 1 ? '¿Descartar 1 archivo?' : `¿Descartar ${n} archivos?`,
-    papelera: 'Irán a la papelera del sistema: puedes recuperarlos desde allí.',
-    confirmar: 'Importar',
-    confirmarDescarte: 'Descartar',
-    cancelar: 'Cancelar',
-    error: 'No se pudo completar. Vuelve a intentarlo.'
-  },
   permisos: {
     titulo: 'Permisos',
     ayuda:
@@ -663,6 +549,10 @@ export const es = {
   karaokeConsola: {
     titulo: 'Karaoke',
     abrir: 'Abrir la consola de karaoke'
+  },
+  vocesConsola: {
+    titulo: '¿Quién canta?',
+    abrir: 'Averiguar quién canta cada verso'
   },
   letrasConsola: {
     titulo: 'Letras',

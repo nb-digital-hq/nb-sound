@@ -40,7 +40,14 @@ export function popupPosition(
  */
 export function popup(node: HTMLElement, ancla: () => HTMLElement | null | undefined) {
   let vivo = true;
-  const opciones = () => [...node.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
+  // Las flechas se quedan en la capa del foco: el menú o el que se abrió a su lado.
+  const opciones = () => {
+    const activo = document.activeElement;
+    const capa = (node.contains(activo) && activo?.closest('[popover]')) || node;
+    return [...node.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')].filter(
+      (b) => b.closest('[popover]') === capa
+    );
+  };
   const cerrar = () => {
     if (node.matches(':popover-open')) node.hidePopover();
   };

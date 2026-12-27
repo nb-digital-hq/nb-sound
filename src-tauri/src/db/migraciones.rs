@@ -101,14 +101,82 @@ const MIGRACIONES: &[Migracion] = &[
         nombre: "inteligencia lírica",
         sql: include_str!("../../migrations/V15__inteligencia_lirica.sql"),
     },
+    Migracion {
+        version: 16,
+        nombre: "radio",
+        sql: include_str!("../../migrations/V16__radio.sql"),
+    },
+    Migracion {
+        version: 17,
+        nombre: "traducciones de letras",
+        sql: include_str!("../../migrations/V17__traducciones.sql"),
+    },
+    Migracion {
+        version: 18,
+        nombre: "estudio",
+        sql: include_str!("../../migrations/V18__estudio.sql"),
+    },
+    Migracion {
+        version: 19,
+        nombre: "modo músico",
+        sql: include_str!("../../migrations/V19__musico.sql"),
+    },
+    Migracion {
+        version: 20,
+        nombre: "concierto",
+        sql: include_str!("../../migrations/V20__concierto.sql"),
+    },
+    Migracion {
+        version: 21,
+        nombre: "versiones_ocultas",
+        sql: include_str!("../../migrations/V21__versiones_ocultas.sql"),
+    },
+    Migracion {
+        version: 22,
+        nombre: "creditos",
+        sql: include_str!("../../migrations/V22__creditos.sql"),
+    },
+    Migracion {
+        version: 23,
+        nombre: "concierto_rostros",
+        sql: include_str!("../../migrations/V23__concierto_rostros.sql"),
+    },
+    Migracion {
+        version: 24,
+        nombre: "traducciones_y_colas",
+        sql: include_str!("../../migrations/V24__traducciones_y_colas.sql"),
+    },
+    Migracion {
+        version: 25,
+        nombre: "sin_artista",
+        sql: include_str!("../../migrations/V25__sin_artista.sql"),
+    },
 ];
 
 /// Para las pruebas que simulan una base antigua a partir de una actual: lo
 /// que V14 añade, quitado, para que V14 se pueda volver a aplicar. Empieza
-/// por lo de V15 (sus tablas, que se llevan sus disparadores): una base
+/// por lo de V16 y V15 (sus tablas, que se llevan sus disparadores): una base
 /// anterior a V14 tampoco lo tiene.
 #[cfg(test)]
 pub(crate) const DESHACER_V14: &str = "
+    DROP TABLE IF EXISTS cola_de_letra;
+    DROP TABLE IF EXISTS traducciones;
+    DROP TABLE IF EXISTS concierto_rostros;
+    DROP TABLE IF EXISTS quien_canta;
+    DROP TABLE IF EXISTS creditos_busqueda;
+    DROP TABLE IF EXISTS creditos;
+    DROP TABLE IF EXISTS estudio_salidas;
+    DROP TABLE IF EXISTS concierto_bandas;
+    DROP TABLE IF EXISTS musico_cola;
+    DROP TABLE IF EXISTS musico_correcciones;
+    DROP TABLE IF EXISTS estudio_reglas;
+    DROP TABLE IF EXISTS estudio_guardados;
+    DROP TABLE IF EXISTS versiones;
+    DROP TABLE IF EXISTS letras_traducciones;
+    DROP TABLE IF EXISTS radio_vivo_guardadas;
+    DROP TABLE IF EXISTS radio_vivo_favoritas;
+    DROP TABLE IF EXISTS emisora_pistas;
+    DROP TABLE IF EXISTS emisoras;
     DROP TABLE IF EXISTS letras_tiempos;
     DROP TABLE IF EXISTS letras_preparacion;
     DROP TRIGGER IF EXISTS letras_sync_al_insertar;

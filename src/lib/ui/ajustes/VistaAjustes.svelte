@@ -24,6 +24,7 @@
     | 'agregados'
     | 'modoSeguro'
     | 'karaoke'
+    | 'voces'
     | 'permisos'
     | 'privacidad'
     | 'ia'
@@ -92,6 +93,13 @@
         return t.karaoke;
       },
       icono: 'microfono'
+    },
+    {
+      id: 'voces',
+      get etiqueta() {
+        return t.voces;
+      },
+      icono: 'volumen'
     },
     {
       id: 'permisos',
@@ -205,9 +213,16 @@
       {#await import('#lib/ui/agregados/SeccionAgregados.svelte') then m}
         <m.default />
       {/await}
+      {#await import('#lib/ui/letras/SeccionTraduccion.svelte') then m}
+        <m.default />
+      {/await}
     {:else if seccionActiva === 'modoSeguro' || seccionActiva === 'karaoke'}
       {#await import('#lib/ui/ajustes/SeccionModos.svelte') then m}
         <m.default seccion={seccionActiva} />
+      {/await}
+    {:else if seccionActiva === 'voces'}
+      {#await import('#lib/ui/ajustes/SeccionVoces.svelte') then m}
+        <m.default />
       {/await}
     {:else if seccionActiva === 'permisos'}
       {#await import('#lib/ui/permisos/SeccionPermisos.svelte') then m}
@@ -219,6 +234,9 @@
       {/await}
     {:else if seccionActiva === 'hub'}
       {#await import('#lib/ui/hub/AccesoHub.svelte') then m}
+        <m.default />
+      {/await}
+      {#await import('#lib/ui/hub/SeccionSuite.svelte') then m}
         <m.default />
       {/await}
     {:else if seccionActiva === 'atajos'}

@@ -12,15 +12,19 @@
   import type { Actualizacion } from '#lib/bindings/index.ts';
   import { textosAparte } from '#lib/i18n/aparte.ts';
   import Spinner from '#lib/ui/Spinner.svelte';
+  import BotonPrivacidad from '#lib/ui/privacidad/BotonPrivacidad.svelte';
 
   const t = textosAparte.actualizacion;
 
   let ocupado = $state(false);
   let nueva = $state<Actualizacion | null>(null);
   let mensaje = $state<string | null>(null);
+  /** El último intento chocó con la red apagada: se ofrece ir a encenderla. */
+  let sinRed = $state(false);
 
   function explicar(error: unknown): string {
     const codigo = error instanceof NsError ? error.code : '';
+    sinRed = codigo === 'NETWORK_DISABLED';
     if (codigo === 'NETWORK_DISABLED') return t.sinConexion;
     if (codigo === 'COMPONENT_UNAVAILABLE') return t.noDisponible;
     if (codigo === 'INSTALLATION_MANAGED') return t.administrada;
@@ -30,6 +34,7 @@
 
   async function buscar() {
     ocupado = true;
+    sinRed = false;
     mensaje = t.buscando;
     try {
       nueva = await actualizacionBuscar();
@@ -79,6 +84,7 @@
   {/if}
 </div>
 {#if mensaje}<p role="status">{mensaje}</p>{/if}
+{#if sinRed}<BotonPrivacidad ajuste="actualizaciones" />{/if}
 {#if nueva?.notas}<p class="notas">{nueva.notas}</p>{/if}
 
 <style>

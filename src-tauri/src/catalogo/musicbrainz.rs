@@ -334,20 +334,19 @@ pub trait Fuente: Send + Sync {
 /// La red de verdad, con el ritmo que pide MusicBrainz y los reintentos.
 pub struct EnLaRed<'a> {
     red: &'a Red,
-    ultima: Mutex<Option<Instant>>,
 }
+
+/// Cuándo salió la última petición de todo el programa: la importación y lo que se
+/// completa de fondo comparten el turno.
+static ULTIMA: Mutex<Option<Instant>> = Mutex::new(None);
 
 impl<'a> EnLaRed<'a> {
     pub fn new(red: &'a Red) -> Self {
-        Self {
-            red,
-            ultima: Mutex::new(None),
-        }
+        Self { red }
     }
 
-    fn esperar_turno(&self) {
-        let mut u = self
-            .ultima
+    fn esperar_turno() {
+        let mut u = ULTIMA
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(t) = *u {
@@ -364,7 +363,7 @@ impl Fuente for EnLaRed<'_> {
         let url = format!("https://musicbrainz.org/ws/2/{ruta_y_consulta}");
         let mut espera = ESPERA_INICIAL;
         for intento in 0..=REINTENTOS {
-            self.esperar_turno();
+            Self::esperar_turno();
             let r = self.red.obtener_con_estado(
                 Servicio::MusicBrainz,
                 &url,

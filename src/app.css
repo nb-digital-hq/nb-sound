@@ -61,6 +61,22 @@
   --ns-alto-superior: var(--nb-alto-superior);
   --ns-alto-reproductor: 5.5rem;
 
+  /* La rueda de identidad (1.1): el color de cada emisora en el dial y el de
+     cada participante de la fiesta. Doce tonos separados 30 grados, legibles
+     sobre fondo claro y oscuro; la página de los invitados usa los mismos. */
+  --ns-rueda-0: #ff6b6b;
+  --ns-rueda-1: #ff922b;
+  --ns-rueda-2: #ffd43b;
+  --ns-rueda-3: #a9e34b;
+  --ns-rueda-4: #69db7c;
+  --ns-rueda-5: #38d9a9;
+  --ns-rueda-6: #3bc9db;
+  --ns-rueda-7: #4dabf7;
+  --ns-rueda-8: #748ffc;
+  --ns-rueda-9: #9775fa;
+  --ns-rueda-10: #da77f2;
+  --ns-rueda-11: #f783ac;
+
   /*
    * El QR del emparejamiento es la única excepción a "ningún color literal": los
    * lectores de QR esperan módulos oscuros sobre fondo claro, sea cual sea el
@@ -68,6 +84,10 @@
    */
   --ns-qr-tinta: #000000;
   --ns-qr-fondo: #ffffff;
+
+  /* La sala del concierto es una sala a oscuras en cualquier tema (ADR-027). */
+  --ns-escena-fondo: #050507;
+  --ns-escena-velo: rgb(5 5 7 / 72%);
 }
 
 :root[data-movimiento='reducido'] {
@@ -275,6 +295,17 @@ textarea,
   --nb-foco-desfase: 3px;
 }
 
+/* Los controles nativos (deslizadores, barras de desplazamiento) siguen el tema
+   elegido, no el del sistema: un tema claro sobre un sistema oscuro los pintaba
+   en blanco sobre blanco. */
+:root[data-esquema='claro'] {
+  color-scheme: light;
+}
+
+:root[data-esquema='oscuro'] {
+  color-scheme: dark;
+}
+
 :root[data-movimiento='reducido'] {
   --nb-duracion-corta: 0ms;
   --nb-duracion-media: 0ms;
@@ -371,6 +402,16 @@ button {
 :focus-visible {
   outline: var(--nb-foco-grosor) solid var(--m3c-primary);
   outline-offset: var(--nb-foco-desfase);
+}
+
+/* En listas y menús el anillo va por dentro: hacia fuera lo tapaba el fondo de
+   la opción vecina al pasar el ratón. */
+[role='option']:focus-visible,
+[role='menuitem']:focus-visible,
+[role='menuitemradio']:focus-visible,
+[role='menuitemcheckbox']:focus-visible,
+[role='tab']:focus-visible {
+  outline-offset: calc(-1 * var(--nb-foco-grosor, 2px));
 }
 
 .nb-solo-lectores {
@@ -612,4 +653,59 @@ button {
     --nb-duracion-corta: 0ms;
     --nb-duracion-media: 0ms;
   }
+}
+
+/* Lo que va al PDF es papel: claro y con tinta oscura, sea cual sea el tema. */
+.papel-de-imprimir {
+  background-color: white;
+  color: black;
+}
+
+/*
+ * La hoja del modo músico: con `tema` sigue a la aplicación; con los demás papeles,
+ * los colores de dentro cambian con ella para que la tinta siempre se lea. Como el
+ * papel de imprimir, no dependen del tema.
+ */
+.papel {
+  color: var(--m3c-on-surface);
+}
+
+.papel:not([data-papel='tema']) {
+  --m3c-surface-container: #ffffff;
+  --m3c-surface-container-highest: #e4e8f1;
+  --m3c-on-surface: #17181c;
+  --m3c-on-surface-variant: #55585f;
+  --m3c-outline-variant: #c3c6ce;
+  --m3c-primary: #1f4fa8;
+  --m3c-on-primary: #ffffff;
+  --m3c-tertiary: #a85a00;
+}
+
+.papel[data-papel='crema'] {
+  --m3c-surface-container: #f8f1df;
+  --m3c-surface-container-highest: #ebe0c4;
+  --m3c-on-surface: #2a241b;
+  --m3c-on-surface-variant: #665b49;
+  --m3c-outline-variant: #d3c7ab;
+  --m3c-primary: #8a3d12;
+  --m3c-tertiary: #7a5a00;
+}
+
+.papel[data-papel='gris'] {
+  --m3c-surface-container: #dcdee2;
+  --m3c-surface-container-highest: #c8ccd3;
+  --m3c-on-surface-variant: #494c53;
+  --m3c-outline-variant: #a9adb6;
+  --m3c-primary: #1c458f;
+}
+
+.papel[data-papel='noche'] {
+  --m3c-surface-container: #101216;
+  --m3c-surface-container-highest: #262a33;
+  --m3c-on-surface: #eceef3;
+  --m3c-on-surface-variant: #a4a9b5;
+  --m3c-outline-variant: #3b404c;
+  --m3c-primary: #9cc2ff;
+  --m3c-on-primary: #0c2a55;
+  --m3c-tertiary: #ffc477;
 }

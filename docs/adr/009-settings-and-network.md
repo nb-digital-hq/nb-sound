@@ -17,11 +17,11 @@ imposible garantizar el consentimiento.
 ## Decisión
 
 1. **Tres clases de valor:**
-   * **Constantes de producto** (umbrales, tamaños de lote, reintentos, tiempos de espera): constantes en Rust con su
+   - **Constantes de producto** (umbrales, tamaños de lote, reintentos, tiempos de espera): constantes en Rust con su
      motivo en un comentario. No son configurables.
-   * **Preferencias**: solo las que aparecen en Ajustes, guardadas en la tabla `preferencias`. La interfaz solo puede
+   - **Preferencias**: solo las que aparecen en Ajustes, guardadas en la tabla `preferencias`. La interfaz solo puede
      escribir las claves de una lista cerrada, cada una con su validación.
-   * **Secretos**: en el llavero del sistema operativo con `keyring`. Nunca en archivos, registros ni respuestas del
+   - **Secretos**: en el llavero del sistema operativo con `keyring`. Nunca en archivos, registros ni respuestas del
      puente. Si el sistema no tiene llavero, no se guarda ninguna clave.
 2. **Claves de la aplicación**: la clave de cliente de TheAudioDB es pública y viaja en el binario. AcoustID pide una
    clave gratuita por persona, que se guarda en el llavero; sin ella no se reconoce una canción por su sonido. El

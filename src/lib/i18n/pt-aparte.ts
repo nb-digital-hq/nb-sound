@@ -8,6 +8,178 @@ const n = (v: number) => v.toLocaleString('pt-BR');
 const musicas = (v: number) => (v === 1 ? '1 música' : `${n(v)} músicas`);
 
 export const ptAparte: Forma<TextosAparte> = {
+  cola: {
+    titulo: 'Fila de reprodução',
+    vaciar: 'Esvaziar',
+    vaciarDetalle: 'Remove todas menos a que está tocando',
+    quitarFiesta: (n: number) => `Remover as da festa (${n})`,
+    quitarFiestaDetalle: 'Remove as músicas pedidas pelos convidados do Modo festa',
+    deFiesta: 'Festa',
+    vacia: 'A fila está vazia. Toque algo ou adicione da sua biblioteca.',
+    sonando: 'Tocando',
+    pausada: 'Pausada',
+    reproducir: (t: string) => `Tocar ${t}`,
+    quitar: (t: string) => `Remover ${t} da fila`,
+    moverConTeclado: 'Alt+Cima e Alt+Baixo para mover'
+  },
+  reproduciendo: {
+    titulo: 'Tocando Agora',
+    volver: 'Voltar',
+    karaoke: 'Karaokê: cante você',
+    album: (a: string) => `Álbum · ${a}`,
+    anio: (a: number) => `Ano · ${a}`,
+    duracion: (d: string) => `Duração · ${d}`,
+    letras: 'Letras',
+    sinLetra: 'Esta música não tem letra salva.',
+    nadaSonando: 'Nada está tocando. Escolha uma música na sua biblioteca.',
+    irA: (t: string) => `Ir para ${t}`,
+    verLetras: 'Ver letras',
+    cantan: 'Quem canta',
+    losDos: 'Os dois',
+    verPortada: 'Ver capa'
+  },
+  mini: {
+    cerrarMini: 'Fechar o miniplayer',
+    volverDeMini: 'Voltar à janela do NB Sound'
+  },
+  menuBarra: {
+    sorprendeme: 'Surpreenda-me',
+    destino: 'Onde toca',
+    esteEquipo: 'Este computador',
+    sonandoAqui: 'Tocando aqui',
+    controlandoDesde: (nombre: string) => `${nombre} está no controle`,
+    escucharEnElTelefono: 'Para ouvir no celular, escolha-o no NB Sound Mobile.',
+    conectarTelefono: 'Conectar um celular',
+    anadirAPlaylist: 'Adicionar a uma playlist'
+  },
+  tuMusica: {
+    fotoInvalida: 'Não foi possível usar essa imagem. Escolha um PNG ou um JPG.',
+    identidad: 'Sua identidade musical',
+    anonimo: 'Sua Música',
+    cambiarNombre: 'Mudar seu nome',
+    nombreMarcador: 'Como você quer ser chamado',
+    resumen: (r: number, d: number, b: number) =>
+      `${n(r)} reproduções · ${n(d)} faixas diferentes de ${n(b)} na biblioteca.`,
+    anioFavorito: (a: number) => `Ano favorito: ${a}`,
+    horaPico: (h: string) => `Horário de pico: ${h}`,
+    diasActivos: (v: number) => (v === 1 ? '1 dia ativo este mês' : `${v} dias ativos este mês`),
+    esencia: 'Tocar sua essência',
+    actualizar: 'Atualizar',
+    actividad: 'Sua atividade',
+    actividadSub: 'O que seu histórico local diz sobre você.',
+    escuchadas: 'Faixas ouvidas',
+    artistas: 'Artistas diferentes',
+    albumes: 'Álbuns diferentes',
+    tiempo: 'Tempo ouvido',
+    animo: 'Humor do dia',
+    sinEscuchasHoy: 'Você ainda não ouviu nada hoje.',
+    escuchasHoy: (v: number) => (v === 1 ? '1 faixa tocada hoje.' : `${v} faixas tocadas hoje.`),
+    mes: 'Atividade do mês',
+    leyenda: { nada: 'Sem escutas', poco: '1–5', medio: '6–15', mucho: '16+' },
+    dia: (d: number, v: number) => `Dia ${d}: ${v === 1 ? '1 escuta' : `${v} escutas`}`,
+    querido: 'O que você mais amou',
+    queridoSub: 'Seus tops pelo histórico. Álbum ou artista levam à sua página na biblioteca.',
+    topCanciones: 'Top músicas',
+    topAlbumes: 'Top álbuns',
+    topArtistas: 'Top artistas',
+    vacio: 'Ouça música e aqui aparecerá o que seu histórico diz sobre você.'
+  },
+  artista: {
+    tipo: 'Artista',
+    populares: 'Populares',
+    mostrarMas: 'Mostrar mais',
+    mostrarMenos: 'Mostrar menos',
+    albumes: 'Álbuns',
+    sencillos: 'Singles e EPs',
+    canciones: 'Todas as músicas',
+    aleatorio: 'Aleatório',
+    resumen: (albumes: number, pistas: number) =>
+      `${albumes === 1 ? '1 álbum' : `${albumes} álbuns`} · ${pistas === 1 ? '1 faixa' : `${pistas} faixas`}`,
+    noEncontrado: 'Este artista não está mais na biblioteca.'
+  },
+  borrarPista: {
+    titulo: 'Excluir música?',
+    detalle: (titulo: string) =>
+      `“${titulo}” sairá da biblioteca, das suas playlists e do celular. O arquivo pode ficar onde está ou ir para a lixeira, de onde pode ser recuperado.`,
+    soloBiblioteca: 'Remover da biblioteca',
+    tambienArchivo: 'Remover e mover o arquivo para a lixeira',
+    borrada: (titulo: string) => `“${titulo}” não está mais na biblioteca`,
+    fallo: 'Não foi possível remover a música. O arquivo não foi tocado.'
+  },
+  porRevisar: {
+    titulo: 'Para Revisar',
+    subtitulo:
+      'Músicas que o NB Sound não conseguiu confirmar sozinho. Estão agrupadas pelo problema, com a solução mais comum à mão.',
+    resumen: 'O que acontece',
+    vacioTitulo: 'Nada para revisar',
+    vacio: 'Tudo o que você importou está na sua biblioteca.',
+    cuenta: (v: number) =>
+      v === 1 ? '1 música aguarda sua decisão' : `${v} músicas aguardam sua decisão`,
+    enCurso: (hechas: number, total: number) => `Trabalhando… ${n(hechas)} de ${n(total)}`,
+    grupos: {
+      elegir: {
+        titulo: 'É a versão certa?',
+        ayuda: 'Encontramos os nomes, mas não temos certeza. Confirme a correta.'
+      },
+      sinConfirmar: {
+        titulo: 'Sem confirmação',
+        ayuda: 'Trazem seus dados, mas nenhuma fonte os confirma.'
+      },
+      noEncontradas: {
+        titulo: 'Não encontradas',
+        ayuda: 'Nenhuma fonte as conhece. Você pode importá-las com o que trazem.'
+      },
+      repetidas: {
+        titulo: 'Você já tem',
+        ayuda: 'São cópias de músicas que já estão na sua biblioteca.'
+      },
+      fallidas: {
+        titulo: 'Não foi possível salvar',
+        ayuda: 'Algo falhou ao gravar os dados no arquivo.'
+      },
+      danadas: {
+        titulo: 'Arquivos danificados',
+        ayuda: 'Estão incompletos ou não podem ser lidos.'
+      }
+    },
+    esEsta: 'É esta',
+    verMas: (v: number) => (v === 1 ? 'Outra versão' : `Outras ${v} versões`),
+    verMenos: 'Menos versões',
+    importar: 'Importar',
+    importarTalCual: 'Importar como está',
+    importarGrupo: (v: number) => (v === 1 ? 'Importar' : `Importar as ${v}`),
+    importarTodas: 'Importar todas como estão',
+    descartar: 'Descartar',
+    descartarGrupo: (v: number) => (v === 1 ? 'Descartar' : `Descartar as ${v}`),
+    descartarTodas: 'Descartar todas',
+    reintentar: 'Tentar de novo',
+    reintentarGrupo: (v: number) => (v === 1 ? 'Tentar de novo' : `Tentar de novo as ${v}`),
+    buscarDeNuevo: 'Buscar de novo',
+    masAcciones: 'Mais ações',
+    sinEtiquetas: 'Sem etiquetas',
+    yaEsta: (cual: string) => `Já está como ${cual}`,
+    importada: 'Importada sem verificação.',
+    importadas: (v: number) => (v === 1 ? '1 música importada.' : `${v} músicas importadas.`),
+    elegida: 'Importada com seus dados.',
+    descartadas: (v: number) =>
+      v === 1 ? 'Enviada para a lixeira.' : `${v} arquivos enviados para a lixeira.`,
+    reintentando: 'Buscando de novo.',
+    confirmarImportar: (v: number) =>
+      v === 1 ? 'Importar 1 música sem verificação?' : `Importar ${v} músicas sem verificação?`,
+    faltara: 'Entrarão com os dados que trazem. Vai faltar:',
+    falta: { portada: 'capa', letra: 'letra', album: 'álbum', anio: 'ano' } as Record<
+      string,
+      string
+    >,
+    nadaFalta: 'Entrarão com os dados que trazem.',
+    confirmarDescartar: (v: number) =>
+      v === 1 ? 'Descartar 1 arquivo?' : `Descartar ${v} arquivos?`,
+    papelera: 'Irão para a lixeira do sistema: você pode recuperá-los de lá.',
+    confirmar: 'Importar',
+    confirmarDescarte: 'Descartar',
+    cancelar: 'Cancelar',
+    error: 'Não foi possível completar. Tente novamente.'
+  },
   playlistDj: { actuacion: 'Apresentação do DJ: toca com as mixagens.' },
   comun: {
     error: 'Não foi possível completar. Tente novamente.'
@@ -268,7 +440,30 @@ export const ptAparte: Forma<TextosAparte> = {
       whisperBase: 'Letras: modelo Base',
       whisperSmall: 'Letras: modelo Small',
       whisperMedium: 'Letras: modelo Medium',
-      whisperLargeV3Turbo: 'Letras: modelo Large v3 Turbo'
+      whisperLargeV3Turbo: 'Letras: modelo Large v3 Turbo',
+      vozEsEs1: 'Locutor: espanhol da Espanha 1',
+      vozEsEs2: 'Locutor: espanhol da Espanha 2',
+      vozEsEs3: 'Locutor: espanhol da Espanha 3',
+      vozEsMx1: 'Locutor: espanhol do México 1',
+      vozEsMx2: 'Locutor: espanhol do México 2',
+      vozEnUs1: 'Locutor: inglês dos Estados Unidos 1',
+      vozEnUs2: 'Locutor: inglês dos Estados Unidos 2',
+      vozEnUs3: 'Locutor: inglês dos Estados Unidos 3',
+      vozEnUs4: 'Locutor: inglês dos Estados Unidos 4',
+      vozEnUs5: 'Locutor: inglês dos Estados Unidos 5',
+      vozEnGb1: 'Locutor: inglês do Reino Unido 1',
+      vozEnGb2: 'Locutor: inglês do Reino Unido 2',
+      vozEnGb3: 'Locutor: inglês do Reino Unido 3',
+      vozPtBr1: 'Locutor: português do Brasil 1',
+      vozPtBr2: 'Locutor: português do Brasil 2',
+      vozPtBr3: 'Locutor: português do Brasil 3',
+      vozPtPt1: 'Locutor: português de Portugal 1',
+      traduccionBasica: 'Tradução de letras: básica',
+      traduccionAmplia: 'Tradução de letras: mais idiomas',
+      traduccionMadlad: 'Tradução de letras: MADLAD-400',
+      significado: 'Letras: busca por significado',
+      notas: 'Modo músico: leitura de notas',
+      voces: 'Quem canta: distinguir as vozes'
     },
     descripciones: {
       karaoke:
@@ -287,7 +482,33 @@ export const ptAparte: Forma<TextosAparte> = {
       whisperMedium:
         'Sincroniza e escreve letras palavra por palavra com muita precisão. Lento e pesado: para computadores potentes.',
       whisperLargeV3Turbo:
-        'Sincroniza e escreve letras palavra por palavra com a maior precisão. Ocupa cerca de 3 GB e precisa de muita memória: para computadores potentes.'
+        'Sincroniza e escreve letras palavra por palavra com a maior precisão. Ocupa cerca de 3 GB e precisa de muita memória: para computadores potentes.',
+      vozEsEs1: 'Uma voz local para o locutor da rádio. É baixada uma vez e fala sem conexão.',
+      vozEsEs2: 'Uma voz local para o locutor da rádio. É baixada uma vez e fala sem conexão.',
+      vozEsEs3: 'Uma voz local para o locutor da rádio. É baixada uma vez e fala sem conexão.',
+      vozEsMx1: 'Uma voz local para o locutor da rádio. É baixada uma vez e fala sem conexão.',
+      vozEsMx2: 'Uma voz local para o locutor da rádio. É baixada uma vez e fala sem conexão.',
+      vozEnUs1: 'Uma voz local para o locutor da rádio. É baixada uma vez e fala sem conexão.',
+      vozEnUs2: 'Uma voz local para o locutor da rádio. É baixada uma vez e fala sem conexão.',
+      vozEnUs3: 'Uma voz local para o locutor da rádio. É baixada uma vez e fala sem conexão.',
+      vozEnUs4: 'Uma voz local para o locutor da rádio. É baixada uma vez e fala sem conexão.',
+      vozEnUs5: 'Uma voz local para o locutor da rádio. É baixada uma vez e fala sem conexão.',
+      vozEnGb1: 'Uma voz local para o locutor da rádio. É baixada uma vez e fala sem conexão.',
+      vozEnGb2: 'Uma voz local para o locutor da rádio. É baixada uma vez e fala sem conexão.',
+      vozEnGb3: 'Uma voz local para o locutor da rádio. É baixada uma vez e fala sem conexão.',
+      vozPtBr1: 'Uma voz local para o locutor da rádio. É baixada uma vez e fala sem conexão.',
+      vozPtBr2: 'Uma voz local para o locutor da rádio. É baixada uma vez e fala sem conexão.',
+      vozPtBr3: 'Uma voz local para o locutor da rádio. É baixada uma vez e fala sem conexão.',
+      vozPtPt1: 'Uma voz local para o locutor da rádio. É baixada uma vez e fala sem conexão.',
+      traduccionBasica:
+        'Traduz as letras entre espanhol, inglês, português e outras línguas românicas.',
+      traduccionAmplia: 'Adiciona a tradução de muitos outros idiomas (alemão, russo, japonês…).',
+      traduccionMadlad: 'Um único modelo grande para mais de 400 idiomas. Mais lento e pesado.',
+      significado:
+        'Encontra músicas pelo que contam suas letras e as agrupa por temas, em mais de 50 idiomas.',
+      notas: 'Escreve a partitura e a tablatura de cada instrumento das suas músicas.',
+      voces:
+        'Distingue as vozes de cada canção para saber quem canta cada parte, nos créditos e no Show.'
     },
     tamano: (megas: number) => `${megas} MB`,
     instalar: (megas: number) => `Instalar (${megas} MB)`,
@@ -305,13 +526,14 @@ export const ptAparte: Forma<TextosAparte> = {
     gpus: {
       cuda: 'uma placa NVIDIA'
     },
-    sinConexion: 'Ative os serviços on-line em Privacidade para baixá-lo.',
+    sinConexion: 'Ative os serviços on-line em «Privacidade e serviços on-line» para baixá-lo.',
     errores: {
       NETWORK_FAILURE:
         'O download foi interrompido. Ao tocar em Instalar de novo, ele continua de onde parou.',
       INTEGRITY_MISMATCH: 'O arquivo baixado não é o esperado e foi descartado. Tente novamente.',
       STORAGE_FAILURE: 'Não há espaço ou não foi possível gravar no disco.',
-      NETWORK_DISABLED: 'Ative os serviços on-line em Privacidade para baixá-lo.'
+      NETWORK_DISABLED:
+        'Ative os serviços on-line em «Privacidade e serviços on-line» para baixá-lo.'
     } as Record<string, string>,
     error: 'Não foi possível instalar. Tente novamente.'
   },
@@ -322,7 +544,8 @@ export const ptAparte: Forma<TextosAparte> = {
     disponible: (v: string) => `O NB Sound ${v} está disponível.`,
     instalar: 'Instalar e reiniciar',
     instalando: 'Baixando e instalando. O NB Sound vai reiniciar sozinho.',
-    sinConexion: 'Ative os serviços on-line em Privacidade para procurar atualizações.',
+    sinConexion:
+      'Ative os serviços on-line em «Privacidade e serviços on-line» para procurar atualizações.',
     noDisponible:
       'Esta instalação é atualizada pelo gerenciador de pacotes do sistema ou baixando a nova versão.',
     firma: 'O download não traz a assinatura do NB Sound, então não foi instalado.',
@@ -427,6 +650,16 @@ export const ptAparte: Forma<TextosAparte> = {
         nombre: 'Base de dados musical comunitária',
         envia: 'O nome do artista e do álbum, para procurar capas e imagens do artista.'
       },
+      radioBrowser: {
+        nombre: 'Diretório aberto de rádios',
+        envia:
+          'O que você pesquisa em Rádio ao vivo (texto, país ou estilo), para listar rádios AM, FM e de internet.'
+      },
+      radioEnVivo: {
+        nombre: 'Rádios ao vivo',
+        envia:
+          'A conexão com a rádio que você escolhe, para ouvi-la. Cada rádio é um servidor diferente e vê o seu endereço IP.'
+      },
       actualizaciones: {
         nombre: 'Atualizações do NB Sound',
         envia:
@@ -436,7 +669,7 @@ export const ptAparte: Forma<TextosAparte> = {
     iaAyuda:
       'Opcional. Quando duas versões de uma música empatam, um modelo de linguagem escolhe entre elas usando sua própria conta. Só recebe os dados da música e dos candidatos, nunca o áudio.',
     iaActiva: 'Desempatar com IA',
-    iaSinConexion: 'Ative antes os serviços on-line.',
+    iaSinConexion: 'Ative antes os serviços on-line em «Privacidade e serviços on-line».',
     proveedor: 'Provedor',
     proveedores: { anthropic: 'Anthropic (Claude)', openai: 'OpenAI' },
     modelo: 'Modelo',
@@ -599,6 +832,8 @@ export const ptAparte: Forma<TextosAparte> = {
       'Só funciona enquanto está ativado. Ao desativar, a porta é fechada e as sessões são apagadas.',
     qrEtiqueta: 'Código QR para entrar no Modo Festa',
     urlEtiqueta: 'Link para convidados na mesma rede:',
+    copiarEnlace: 'Copiar link',
+    enlaceCopiado: 'Link copiado',
     regenerarQr: 'Trocar QR',
     automatico: 'Pôr sugestões na fila automaticamente',
     automaticoAyuda:
@@ -669,6 +904,7 @@ export const ptAparte: Forma<TextosAparte> = {
     ]
   },
   karaokeConsola: {
+    noPreparado: 'Preparar o karaokê desta música',
     titulo: 'Karaokê',
     subtitulo:
       'Cante qualquer música da sua biblioteca. A voz é separada neste computador, sem internet.',
@@ -915,6 +1151,9 @@ export const ptAparte: Forma<TextosAparte> = {
       separaciones: 'Separações de voz e instrumentos',
       karaoke: 'Instrumentais do karaokê',
       mashups: 'Mashups criados',
+      estudio: 'Versões do Estúdio',
+      musico: 'Acordes e partituras',
+      concierto: 'Shows preparados',
       base_de_datos: 'Biblioteca, histórico e configurações'
     },
     ayudas: {
@@ -925,6 +1164,10 @@ export const ptAparte: Forma<TextosAparte> = {
         'A voz, a bateria, o baixo e o resto de cada música, para o karaokê e os mashups. Com cada música separada, o próximo mashup ou karaokê com ela leva segundos.',
       karaoke: 'O que toca ao cantar e o que o celular baixa.',
       mashups: 'Os que você criou. Só são apagados se você os apagar.',
+      estudio: 'As que você criou no Estúdio. Só são apagadas se você apagar.',
+      musico: 'As do Modo músico. São refeitas ao abrir a música; suas correções não são apagadas.',
+      concierto:
+        'O roteiro de cada música para o show virtual. É refeito sozinho quando ela toca de novo.',
       base_de_datos:
         'Sua biblioteca, playlists, histórico e configurações, com os backups de cada atualização.'
     },

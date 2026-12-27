@@ -1,4 +1,4 @@
-//! Consulta acotada de ejecutables mediante CIM en Windows.
+//! Consulta acotada de ejecutables en Windows: API nativa y, de respaldo, CIM.
 
 use std::{
     path::{Path, PathBuf},
@@ -24,9 +24,20 @@ pub fn misma_ruta(actual: &Path, esperada: &Path) -> bool {
         })
 }
 
-/// Devuelve los ejecutables visibles por CIM. Un PID limita la consulta al proceso anunciado.
-/// Devuelve `None` si Windows no responde a tiempo o la consulta falla.
+/// Devuelve los ejecutables en marcha. Un PID limita la consulta al proceso
+/// anunciado. Primero la API nativa (milisegundos); solo si falla, CIM con un
+/// plazo de 4 s. `None` si ninguna de las dos responde.
 pub async fn ejecutables(pid: Option<u32>) -> Option<Vec<PathBuf>> {
+    if let Ok(Some(lista)) =
+        tokio::task::spawn_blocking(move || super::procesos::ejecutables_nativos(pid)).await
+        && (pid.is_none() || !lista.is_empty())
+    {
+        return Some(lista);
+    }
+    ejecutables_cim(pid).await
+}
+
+async fn ejecutables_cim(pid: Option<u32>) -> Option<Vec<PathBuf>> {
     let filtro = pid.map_or_else(String::new, |pid| format!(" -Filter 'ProcessId = {pid}'"));
     // Solo el PID numérico entra en el guion. Las rutas se comparan en Rust.
     let guion = format!(

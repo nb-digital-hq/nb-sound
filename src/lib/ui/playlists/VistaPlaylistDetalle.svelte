@@ -53,6 +53,15 @@
   let anadiendo = $state(false);
   let busqueda = $state('');
   let encontradas = $state<PistaResumen[]>([]);
+  /** Los cinco artistas con más canciones aquí: el cartel de un festival. */
+  function artistasDeAqui(): number[] {
+    const cuenta = new Map<number, number>();
+    for (const { artistaId: a } of pistas) if (a !== null) cuenta.set(a, (cuenta.get(a) ?? 0) + 1);
+    return [...cuenta]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([a]) => a);
+  }
   const enLista = $derived(new Set(pistas.map((p) => p.id)));
   let version = $state(0);
 
@@ -110,7 +119,6 @@
           texto: q,
           favoritas: false,
           sinVerificar: false,
-          paraCantar: false,
           albumId: null,
           artistaId: null,
           orden: 'tituloAsc'
@@ -205,6 +213,32 @@
         ? [{ texto: ti.editar, icono: 'filtrar' as const, accion: () => (editandoRegla = true) }]
         : []),
       { texto: t.duplicar, icono: 'copiar', accion: duplicar },
+      {
+        texto: textos.biblioteca.crearVersiones,
+        icono: 'ecualizador',
+        accion: () => goto(`/estudio?playlist=${id}&nombre=${encodeURIComponent(d.nombre)}`),
+        deshabilitada: vacia
+      },
+      {
+        texto: textos.biblioteca.prepararAcordes,
+        icono: 'partitura',
+        accion: () => goto(`/musico?playlist=${id}`),
+        deshabilitada: vacia
+      },
+      {
+        texto: textos.biblioteca.hacerFestival,
+        icono: 'escenario',
+        accion: () => goto(`/concierto?artistas=${artistasDeAqui().join(',')}`),
+        deshabilitada: vacia
+      },
+      {
+        texto: textos.biblioteca.convertirEnEmisora,
+        icono: 'radio',
+        accion: () =>
+          import('#lib/ui/radio/convertir.ts').then((m) => m.convertirEnEmisora('playlist', id)),
+        // El mínimo de una emisora (MINIMO_EMISORA en radio/convertir.ts).
+        deshabilitada: pistas.length < 20
+      },
       ...(d.editable && !vacia
         ? [
             {

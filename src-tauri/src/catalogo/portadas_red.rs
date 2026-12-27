@@ -87,7 +87,7 @@ impl Fuente for EnLaRed<'_> {
     }
 }
 
-fn quote(texto: &str) -> String {
+pub(crate) fn quote(texto: &str) -> String {
     let mut s = String::with_capacity(texto.len() * 3);
     for b in texto.bytes() {
         match b {
@@ -291,6 +291,75 @@ pub struct CandidataArtista {
     pub url: String,
     pub lado: u32,
     pub puntaje: f64,
+    /// El servicio la da con ese mismo nombre, y no con uno parecido.
+    pub seguro: bool,
+}
+
+/// Lo que dicen los servicios de un artista.
+#[derive(Debug, Clone, Default)]
+pub struct FichaArtista {
+    /// De más a menos puntuadas.
+    pub candidatas: Vec<CandidataArtista>,
+    /// El género que declara su ficha, tal como viene.
+    pub genero: Option<String>,
+    /// Hay una ficha segura de quién es: no hace falta preguntar a nadie más.
+    pub conocida: bool,
+    /// Más fotos suyas, para contrastar: sin puntuar.
+    pub mas: Vec<(&'static str, String)>,
+    /// Quién es en Deezer, si se llama igual.
+    pub deezer: Option<i64>,
+}
+
+/// Las fotos de su artículo de Wikipedia cuyo archivo lleva su nombre. Son de
+/// conciertos y actos: con luz natural y sin retocar. Cota: 6.
+pub fn fotos_en_wikipedia(f: &dyn Fuente, nombre: &str) -> Vec<String> {
+    let url = format!(
+        "https://en.wikipedia.org/api/rest_v1/page/media-list/{}",
+        quote(nombre)
+    );
+    let buscado = super::texto::para_comparacion(nombre);
+    let foto = |i: &Value| {
+        let titulo = i.get("title")?.as_str()?.trim_start_matches("File:");
+        let (titulo, tipo) = titulo.rsplit_once('.')?;
+        let suya = super::texto::para_comparacion(&titulo.replace('_', " ")).contains(&buscado);
+        if !suya || !matches!(tipo.to_lowercase().as_str(), "jpg" | "jpeg") {
+            return None;
+        }
+        let u = i.get("srcset")?.as_array()?.first()?.get("src")?.as_str()?;
+        Some(
+            u.strip_prefix("//")
+                .map_or_else(|| u.to_owned(), |r| format!("https://{r}")),
+        )
+    };
+    f.json(Servicio::Wikipedia, &url)
+        .and_then(|d| {
+            Some(
+                d.get("items")?
+                    .as_array()?
+                    .iter()
+                    .filter_map(foto)
+                    .take(6)
+                    .collect(),
+            )
+        })
+        .unwrap_or_default()
+}
+
+/// Las portadas de sus discos en Deezer, para contrastar. Cota: 12.
+pub fn discos_en_deezer(f: &dyn Fuente, artista: i64) -> Vec<String> {
+    let url = format!("https://api.deezer.com/artist/{artista}/albums?limit=12");
+    f.json(Servicio::Deezer, &url)
+        .and_then(|d| {
+            Some(
+                d.get("data")?
+                    .as_array()?
+                    .iter()
+                    .filter_map(|a| Some(a.get("cover_big")?.as_str()?.to_owned()))
+                    .filter(|u| !u.is_empty())
+                    .collect(),
+            )
+        })
+        .unwrap_or_default()
 }
 
 /// `_score_candidate`.
@@ -310,12 +379,51 @@ fn puntuar(origen: &str, base: f64, lado: u32) -> f64 {
     super::texto::redondear((base + bono + res).clamp(0.0, 1.0), 4)
 }
 
-pub fn candidatas_artista(
-    f: &dyn Fuente,
-    nombre: &str,
-    clave_theaudiodb: Option<&str>,
-) -> Vec<CandidataArtista> {
+/// Si el resumen de Wikipedia es de alguien de la música: con nombres corrientes, la
+/// página puede ser de otra cosa.
+fn de_musica(descripcion: &str) -> bool {
+    let d = descripcion.to_lowercase();
+    [
+        "sing", "music", "rapper", "band", "duo", "dj", "produc", "compos", "vocal", "group",
+        "guitar", "pian",
+    ]
+    .iter()
+    .any(|p| d.contains(p))
+}
+
+/// El género con el que Wikipedia, en inglés, habla de alguien. De un grupo dice
+/// «they», y entonces no hay ninguno.
+fn genero_del_texto(texto: &str) -> Option<String> {
+    let (mut ella, mut el) = (0, 0);
+    for p in texto.split(|c: char| !c.is_alphabetic()) {
+        match p.to_lowercase().as_str() {
+            "she" | "her" | "hers" | "herself" => ella += 1,
+            "he" | "his" | "him" | "himself" => el += 1,
+            _ => {}
+        }
+    }
+    // Si se habla de más de una persona, no se sabe.
+    if ella > 2 * el {
+        Some("female".into())
+    } else if el > 2 * ella {
+        Some("male".into())
+    } else {
+        None
+    }
+}
+
+pub fn ficha_artista(f: &dyn Fuente, nombre: &str, clave_theaudiodb: Option<&str>) -> FichaArtista {
     let nombre = nombre.trim();
+    // Hay quien se llama «Desconocido» en los servicios, y no es quien canta esto.
+    if super::texto::sin_artista(nombre) {
+        return FichaArtista::default();
+    }
+    let buscado = super::texto::para_comparacion(nombre);
+    let mismo = |otro: &str| super::texto::para_comparacion(otro) == buscado;
+    let mut genero = None;
+    let mut mas = Vec::new();
+    let mut deezer = None;
+    let mut conocida = false;
     let mut c: Vec<CandidataArtista> = Vec::new();
     let s = |v: &Value, k: &str| {
         v.get(k)
@@ -334,7 +442,9 @@ pub fn candidatas_artista(
             .json(Servicio::TheAudioDb, &url)
             .and_then(|d| d.get("artists")?.as_array()?.first().cloned())
         {
-            let u = [
+            let seguro = mismo(&s(&a, "strArtist"));
+            genero = Some(s(&a, "strGender")).filter(|g| seguro && !g.is_empty());
+            let mut fotos = [
                 "strArtistThumb",
                 "strArtistWideThumb",
                 "strArtistFanart",
@@ -344,13 +454,17 @@ pub fn candidatas_artista(
             ]
             .iter()
             .map(|k| s(&a, k))
-            .find(|u| !u.is_empty());
-            if let Some(url) = u {
+            .filter(|u| !u.is_empty());
+            if let Some(url) = fotos.next() {
+                if seguro {
+                    mas.extend(fotos.map(|u| ("theaudiodb", u)));
+                }
                 c.push(CandidataArtista {
                     origen: "theaudiodb",
                     url,
                     lado: 720,
                     puntaje: puntuar("theaudiodb", 0.8, 720),
+                    seguro,
                 });
             }
         }
@@ -360,6 +474,9 @@ pub fn candidatas_artista(
         .json(Servicio::Deezer, &url)
         .and_then(|d| d.get("data")?.as_array()?.first().cloned())
     {
+        if mismo(&s(&p, "name")) {
+            deezer = p.get("id").and_then(Value::as_i64);
+        }
         for (k, lado) in [
             ("picture_xl", 1000),
             ("picture_big", 500),
@@ -373,6 +490,7 @@ pub fn candidatas_artista(
                     url: u,
                     lado,
                     puntaje: puntuar("deezer", 0.72, lado),
+                    seguro: mismo(&s(&p, "name")),
                 });
                 break;
             }
@@ -386,16 +504,17 @@ pub fn candidatas_artista(
         .json(Servicio::Itunes, &url)
         .and_then(|d| d.get("results")?.as_array().cloned())
     {
-        if let Some(u) = filas
+        if let Some((u, seguro)) = filas
             .iter()
-            .map(|r| s(r, "artworkUrl100"))
-            .find(|u| !u.is_empty())
+            .map(|r| (s(r, "artworkUrl100"), mismo(&s(r, "artistName"))))
+            .find(|(u, _)| !u.is_empty())
         {
             c.push(CandidataArtista {
                 origen: "itunes",
                 url: variante_itunes(&u, 600),
                 lado: 600,
                 puntaje: puntuar("itunes", 0.66, 600),
+                seguro,
             });
         }
     }
@@ -404,6 +523,10 @@ pub fn candidatas_artista(
         quote(nombre)
     );
     if let Some(d) = f.json(Servicio::Wikipedia, &url) {
+        conocida = mismo(&s(&d, "title")) && de_musica(&s(&d, "description"));
+        if conocida && genero.is_none() {
+            genero = genero_del_texto(&s(&d, "extract"));
+        }
         let original = d
             .get("originalimage")
             .filter(|o| !s(o, "source").is_empty());
@@ -421,38 +544,55 @@ pub fn candidatas_artista(
                     url: u,
                     lado,
                     puntaje: puntuar("wikipedia", 0.58, lado),
+                    seguro: conocida,
                 });
             }
         }
     }
     c.sort_by(|a, b| b.puntaje.total_cmp(&a.puntaje));
-    c
+    FichaArtista {
+        candidatas: c,
+        genero,
+        conocida,
+        mas,
+        deezer,
+    }
 }
 
-/// La imagen de un artista: la candidata mejor puntuada que se pueda descargar.
+pub(crate) fn servicio_de(origen: &str) -> Servicio {
+    match origen {
+        "theaudiodb" => Servicio::TheAudioDb,
+        "deezer" => Servicio::Deezer,
+        "itunes" => Servicio::Itunes,
+        _ => Servicio::Wikipedia,
+    }
+}
+
+/// La imagen de un artista: la mejor puntuada donde se le vea la cara y, si no se ve
+/// en ninguna, la mejor puntuada que se pueda descargar.
 pub fn imagen_artista(
     f: &dyn Fuente,
     nombre: &str,
     clave_theaudiodb: Option<&str>,
+    con_cara: impl Fn(&[u8]) -> bool,
 ) -> Option<Imagen> {
     if nombre.trim().is_empty() {
         return None;
     }
-    for c in candidatas_artista(f, nombre, clave_theaudiodb) {
-        let servicio = match c.origen {
-            "theaudiodb" => Servicio::TheAudioDb,
-            "deezer" => Servicio::Deezer,
-            "itunes" => Servicio::Itunes,
-            _ => Servicio::Wikipedia,
-        };
-        if let Some(i) = f
-            .bytes(servicio, &c.url)
+    let mut primera = None;
+    for c in ficha_artista(f, nombre, clave_theaudiodb).candidatas {
+        let Some(i) = f
+            .bytes(servicio_de(c.origen), &c.url)
             .and_then(|b| Imagen::de(b, c.origen))
-        {
+        else {
+            continue;
+        };
+        if con_cara(&i.bytes) {
             return Some(i);
         }
+        primera.get_or_insert(i);
     }
-    None
+    primera
 }
 
 /// Guarda una imagen en la carpeta de portadas, una vez por contenido, y devuelve
@@ -537,6 +677,24 @@ mod tests {
     }
 
     #[test]
+    fn wikipedia_dice_el_genero_solo_si_habla_de_una_persona() {
+        let g = |t| genero_del_texto(t);
+        assert_eq!(
+            g("Ana is a singer. She released her debut.").as_deref(),
+            Some("female")
+        );
+        assert_eq!(
+            g("Leo is a rapper. His father and his mother.").as_deref(),
+            Some("male")
+        );
+        assert_eq!(
+            g("A band. He sings and she plays; their third album."),
+            None
+        );
+        assert_eq!(g("They formed in 1996."), None);
+    }
+
+    #[test]
     fn de_cover_art_archive_se_queda_la_hd() {
         let caa = json!({"images": [
             {"front": false, "image": "https://x/back.jpg"},
@@ -605,12 +763,20 @@ mod tests {
                 ("https://w/t.png".to_owned(), png(200)),
             ]),
         };
-        let c = candidatas_artista(&f, "Maná", None);
+        let c = ficha_artista(&f, "Maná", None).candidatas;
         assert_eq!(
             c.iter().map(|x| (x.origen, x.puntaje)).collect::<Vec<_>>(),
             [("deezer", 0.84), ("wikipedia", 0.52)]
         );
-        assert_eq!(imagen_artista(&f, "Maná", None).unwrap().origen, "deezer");
+        for nadie in ["Desconocido", "Unknown Artist", "Vários artistas"] {
+            assert!(ficha_artista(&f, nadie, None).candidatas.is_empty());
+        }
+        let elegida = |vale: fn(&[u8]) -> bool| imagen_artista(&f, "Maná", None, vale);
+        assert_eq!(elegida(|_| true).unwrap().origen, "deezer");
+        // Se prefiere la que enseña la cara; si no la enseña ninguna, la primera.
+        let w = elegida(|b| b.len() == png(200).len()).unwrap();
+        assert_eq!(w.origen, "wikipedia");
+        assert_eq!(elegida(|_| false).unwrap().origen, "deezer");
     }
 
     #[test]

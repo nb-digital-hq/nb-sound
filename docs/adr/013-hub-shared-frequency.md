@@ -20,18 +20,18 @@ carpeta, la retención y el formato son suyos. Las bibliotecas de protocolo y de
 
 ## Decisión
 
-* **Propiedad.** NB Sound expone solo la frecuencia (0, 1, 7 o 30 días). Una escritura compara la revisión, valida
+- **Propiedad.** NB Sound expone solo la frecuencia (0, 1, 7 o 30 días). Una escritura compara la revisión, valida
   con la lógica de NB Sound y confirma la preferencia y su contador en una misma transacción `BEGIN IMMEDIATE`
   (migración V12, tabla `revision_de_recursos`). La época de autoridad vive en memoria y se genera al abrir.
-* **Bibliotecas compartidas.** Una exportación sellada en `src-tauri/vendor/nb-shared`, con su fuente, su manifiesto
+- **Bibliotecas compartidas.** Una exportación sellada en `src-tauri/vendor/nb-shared`, con su fuente, su manifiesto
   de huellas, su licencia y un verificador propio (`check-shared`). No se edita a mano; se actualiza regenerándola
   desde su origen.
-* **Interfaz y conflictos.** La pantalla envía la revisión que muestra y recibe aplicado, sin cambios o conflicto.
+- **Interfaz y conflictos.** La pantalla envía la revisión que muestra y recibe aplicado, sin cambios o conflicto.
   Ante un conflicto adopta el estado confirmado y explica que cambió desde otro control, sin reintentar una edición
   antigua. Los cambios se publican después del commit y la pantalla abierta los recibe sin recargar.
-* **Permisos.** El acceso requiere autorización para esta capacidad concreta ([ADR-017](017-hub-persistent-authorization.md));
+- **Permisos.** El acceso requiere autorización para esta capacidad concreta ([ADR-017](017-hub-persistent-authorization.md));
   conceder la frecuencia no da acceso a ninguna otra preferencia, archivo, reproducción ni restauración.
-* **Autonomía.** NB Sound arranca y funciona sin NB Hub; perder el enlace solo detiene el enlace. Las
+- **Autonomía.** NB Sound arranca y funciona sin NB Hub; perder el enlace solo detiene el enlace. Las
   credenciales llegan por un canal privado, nunca por argumentos, entorno, disco ni registro.
 
 ## Consecuencias

@@ -1,26 +1,32 @@
 <!--
   @component
   Modo fiesta (ADR-012): panel del anfitrión en Ajustes > Dispositivos.
-  Permite encender o apagar el listener efímero en la red local, mostrar o rotar el
-  código QR con el token de sesión, alternar la aceptación automática y aprobar,
-  descartar o bloquear las sugerencias de los invitados.
+  De arriba abajo, por lo que se usa: encender, el QR para unirse, el karaoke
+  (dar paso al siguiente turno), las peticiones de canciones y A ciegas. Las
+  reacciones de los invitados no se listan aquí: flotan sobre la pantalla.
 -->
 <script lang="ts">
   import { permisos } from '#lib/core/permisos.svelte.ts';
   import AvisoCortafuegos from '#lib/ui/permisos/AvisoCortafuegos.svelte';
   import {
     alCambiarFiesta,
+    copiarAlPortapapeles,
     type EstadoFiesta,
     fiestaEncender,
     fiestaEstado,
     fiestaModoAutomatico,
     fiestaRegenerarQr,
-    fiestaResolverSugerencia
+    fiestaResolverSugerencia,
+    fiestaTurnoQuitar,
+    fiestaTurnoSiguiente
   } from '#lib/core/ipc/aparte.ts';
   import { textosAparte } from '#lib/i18n/aparte.ts';
+  import { textosRadio } from '#lib/i18n/radio.ts';
   import Icon from '#lib/ui/Icon.svelte';
+  import { goto } from '$app/navigation';
 
   const tf = textosAparte.modoFiesta;
+  const ts = textosRadio.fiesta;
 
   let estado = $state<EstadoFiesta>({
     activo: false,
@@ -28,9 +34,38 @@
     qr: null,
     aceptarAutomaticamente: false,
     sugerencias: [],
-    bloqueados: 0
+    bloqueados: 0,
+    sala: { turnos: [], reacciones: [0, 0, 0, 0], marcador: [], dedicatoriasPendientes: 0 }
   });
+
+  const cantando = $derived(estado.sala.turnos.find((x) => x.estado === 'cantando') ?? null);
+  const enEspera = $derived(estado.sala.turnos.filter((x) => x.estado === 'espera'));
+  const pendientes = $derived(estado.sala.dedicatoriasPendientes);
+  const nombres = (t: { cantantes: { alias: string }[] }) =>
+    t.cantantes.map((c) => c.alias).join(' + ');
+
+  async function siguienteTurno() {
+    estado = await fiestaTurnoSiguiente().catch(() => estado);
+  }
+
+  async function quitarTurno(id: number) {
+    estado = await fiestaTurnoQuitar(id).catch(() => estado);
+  }
   let cargando = $state(false);
+
+  /** Copiar el enlace de invitados, para mandarlo por un chat en vez del QR. */
+  let copiado = $state(false);
+  async function copiarEnlace() {
+    const url = estado.url;
+    if (!url) return;
+    try {
+      await copiarAlPortapapeles(url);
+    } catch {
+      return;
+    }
+    copiado = true;
+    setTimeout(() => (copiado = false), 2000);
+  }
 
   async function refrescar() {
     try {
@@ -135,33 +170,91 @@
         <small>{tf.urlEtiqueta}</small>
         <code class="enlace-fiesta">{estado.url}</code>
         <div class="acciones-qr">
+          <button type="button" class="boton tonal" onclick={() => void copiarEnlace()}>
+            <Icon nombre={copiado ? 'comprobado' : 'copiar'} tamano={16} />{copiado
+              ? tf.enlaceCopiado
+              : tf.copiarEnlace}
+          </button>
           <button type="button" class="boton" disabled={cargando} onclick={rotarQr}>
-            {tf.regenerarQr}
+            <Icon nombre="reintentar" tamano={16} />{tf.regenerarQr}
           </button>
         </div>
       </div>
     </div>
 
-    <label class="ajuste interruptor">
-      <span class="rotulo">
-        {tf.automatico}
-        <small>{tf.automaticoAyuda}</small>
-      </span>
-      <input
-        type="checkbox"
-        role="switch"
-        checked={estado.aceptarAutomaticamente}
-        onchange={(e) => alternarAutomatico(e.currentTarget.checked)}
-      />
-    </label>
-
-    <div class="sugerencias-bloque">
+    <section class="sugerencias-bloque" aria-labelledby="fiesta-karaoke">
       <div class="cabecera-sugerencias">
-        <h4>{tf.sugerenciasTitulo}</h4>
+        <h4 id="fiesta-karaoke">
+          <span class="icono"><Icon nombre="microfono" tamano={18} /></span>{ts.karaoke}
+        </h4>
+      </div>
+      {#if cantando}
+        <p class="ahora-canta">
+          {ts.cantandoAhora(nombres(cantando), cantando.titulo)}
+          {#if cantando.cantantes.length > 1 && cantando.aplausos.length > 1}
+            · {ts.batalla(cantando.aplausos[0] ?? 0, cantando.aplausos[1] ?? 0)}
+          {/if}
+        </p>
+      {/if}
+      {#if enEspera[0]}
+        <button type="button" class="boton principal grande" onclick={() => void siguienteTurno()}>
+          <Icon nombre="reproducir" tamano={18} />{ts.darPaso(nombres(enEspera[0]))}
+          <small>· {enEspera[0].titulo}</small>
+        </button>
+      {:else if cantando}
+        <button type="button" class="boton" onclick={() => void siguienteTurno()}>
+          {ts.terminarTurno}
+        </button>
+      {:else}
+        <p>{ts.karaokeAyuda}</p>
+      {/if}
+      {#if enEspera.length > 1}
+        <small class="subtitulo">{ts.proximos}</small>
+        <ul class="lista-sugerencias">
+          {#each enEspera.slice(1) as turno (turno.id)}
+            <li>
+              <div class="datos-sugerencia">
+                <strong>
+                  {#each turno.cantantes as c, i (i)}
+                    {#if i > 0}+
+                    {/if}<span class="cantante" style:--color={`var(--ns-rueda-${c.color % 12})`}
+                      >{c.alias}</span
+                    >
+                  {/each}
+                </strong>
+                <small>{turno.titulo} · {turno.artista}</small>
+              </div>
+              <button type="button" class="boton" onclick={() => void quitarTurno(turno.id)}
+                >{ts.quitarTurno}</button
+              >
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
+
+    <section class="sugerencias-bloque" aria-labelledby="fiesta-peticiones">
+      <div class="cabecera-sugerencias">
+        <h4 id="fiesta-peticiones">
+          <span class="icono"><Icon nombre="cola" tamano={18} /></span>{tf.sugerenciasTitulo}
+        </h4>
         {#if estado.bloqueados > 0}
           <small>{tf.bloqueados(estado.bloqueados)}</small>
         {/if}
       </div>
+
+      <label class="ajuste interruptor">
+        <span class="rotulo">
+          {tf.automatico}
+          <small>{tf.automaticoAyuda}</small>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={estado.aceptarAutomaticamente}
+          onchange={(e) => alternarAutomatico(e.currentTarget.checked)}
+        />
+      </label>
 
       {#if estado.sugerencias.length === 0}
         <p>{tf.sinSugerencias}</p>
@@ -206,11 +299,55 @@
           {/each}
         </ul>
       {/if}
-    </div>
+      {#if pendientes > 0}
+        <p>{ts.dedicatorias(pendientes)}</p>
+      {/if}
+    </section>
+
+    <section class="sugerencias-bloque" aria-labelledby="fiesta-aciegas">
+      <div class="cabecera-sugerencias">
+        <h4 id="fiesta-aciegas">
+          <span class="icono"><Icon nombre="aCiegas" tamano={18} /></span>{ts.marcador}
+        </h4>
+        <button type="button" class="boton" onclick={() => void goto('/a-ciegas')}>
+          {ts.abrirACiegas}
+        </button>
+      </div>
+      {#if estado.sala.marcador.length === 0}
+        <p>{ts.aCiegasAyuda}</p>
+      {:else}
+        <ol class="lista-sugerencias">
+          {#each estado.sala.marcador as j, i (i)}
+            <li>
+              <span class="cantante" style:--color={`var(--ns-rueda-${j.color % 12})`}
+                >{j.alias}</span
+              >
+              <small>{ts.puntos(j.puntos)}</small>
+            </li>
+          {/each}
+        </ol>
+      {/if}
+    </section>
   {/if}
 </div>
 
 <style>
+  .cantante {
+    font-weight: 700;
+    color: var(--color);
+  }
+
+  .ahora-canta {
+    color: var(--m3c-on-surface);
+    font-weight: 600;
+  }
+
+  .subtitulo {
+    color: var(--m3c-on-surface-variant);
+    font-size: var(--ns-texto-xs);
+    font-weight: 600;
+  }
+
   .bloque-fiesta {
     display: flex;
     flex-direction: column;
@@ -231,6 +368,9 @@
   }
 
   h4 {
+    display: flex;
+    align-items: center;
+    gap: var(--ns-espacio-2);
     margin: 0;
     font-size: var(--ns-texto-sm);
   }
@@ -313,10 +453,12 @@
     outline-offset: 2px;
   }
 
+  /* El QR va centrado y, debajo, el enlace con sus acciones. */
   .panel-qr {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     align-items: center;
+    text-align: center;
     gap: var(--ns-espacio-4);
     padding: var(--ns-espacio-4);
     border-radius: var(--ns-radio-md);
@@ -346,10 +488,11 @@
 
   .info-qr {
     display: flex;
-    flex: 1;
     flex-direction: column;
+    align-items: center;
     gap: var(--ns-espacio-2);
-    min-width: 14rem;
+    width: 100%;
+    max-width: 32rem;
   }
 
   .info-qr small {
@@ -368,6 +511,14 @@
 
   .acciones-qr {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--ns-espacio-2);
+  }
+
+  .acciones-qr .boton {
+    display: inline-flex;
+    align-items: center;
     gap: var(--ns-espacio-2);
   }
 
@@ -463,6 +614,21 @@
     border-color: var(--m3c-primary);
     background: var(--m3c-primary);
     color: var(--m3c-on-primary);
+  }
+
+  .boton.grande {
+    align-self: flex-start;
+    max-width: 100%;
+    height: 2.75rem;
+    padding: 0 var(--ns-espacio-4);
+    font-size: var(--ns-texto-sm);
+  }
+
+  .boton.grande small {
+    overflow: hidden;
+    font-weight: 400;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   .boton.peligro {

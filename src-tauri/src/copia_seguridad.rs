@@ -153,7 +153,7 @@ pub fn crear(db: &BaseDeDatos, rutas: &Rutas, destino: &Path) -> NsResult<Resume
     let temporal_db = rutas
         .cache
         .join(format!("copia-{}.sqlite", std::process::id()));
-    let _ = std::fs::remove_file(&temporal_db);
+    limpiar_a_medias(&rutas.cache);
     db.conexion()?
         .execute("VACUUM INTO ?1", [temporal_db.to_string_lossy()])
         .map_err(|error| {
@@ -180,7 +180,22 @@ pub fn crear(db: &BaseDeDatos, rutas: &Rutas, destino: &Path) -> NsResult<Resume
     Ok(ResumenCopia { bytes, portadas })
 }
 
-fn con_extension(destino: &Path) -> PathBuf {
+/// Borra las copias de la base que dejó un cierre a mitad de una: ocupan lo que
+/// la base y nadie más las quita.
+pub(crate) fn limpiar_a_medias(cache: &Path) {
+    let Ok(entradas) = std::fs::read_dir(cache) else {
+        return;
+    };
+    for e in entradas.flatten() {
+        let nombre = e.file_name();
+        let nombre = nombre.to_string_lossy();
+        if nombre.starts_with("copia-") && nombre.contains(".sqlite") {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
+pub(crate) fn con_extension(destino: &Path) -> PathBuf {
     if destino.extension().and_then(|e| e.to_str()) == Some(EXTENSION) {
         destino.to_path_buf()
     } else {
@@ -398,6 +413,18 @@ fn preparada(rutas: &Rutas) -> (PathBuf, PathBuf, PathBuf) {
 /// - [`NsError::SchemaMismatch`] si es de una versión más nueva.
 /// - [`NsError::IntegrityMismatch`] si está dañada.
 pub fn preparar_restauracion(rutas: &Rutas, copia: &Path) -> NsResult<()> {
+    // Una copia cifrada de la suite (ADR-023): se descifra en la caché y se comprueba igual.
+    if copia.extension().is_some_and(|e| e == "nbbackup") {
+        #[cfg(feature = "suite-copias")]
+        {
+            let zip = crate::suite::copias::descifrar(rutas, copia)?;
+            let r = preparar_restauracion(rutas, &zip);
+            let _ = std::fs::remove_file(&zip);
+            return r;
+        }
+        #[cfg(not(feature = "suite-copias"))]
+        return Err(NsError::ComponentUnavailable);
+    }
     let (base, portadas, perfil) = preparada(rutas);
     let _ = std::fs::remove_file(&base);
     let _ = std::fs::remove_dir_all(&portadas);
@@ -609,8 +636,29 @@ pub fn fijar_carpeta(db: &BaseDeDatos, carpeta: &Path) -> NsResult<()> {
     )
 }
 
+/// La carpeta elegida para las copias automáticas, si existe.
+#[cfg(feature = "suite-copias")]
+pub(crate) fn carpeta_elegida(db: &BaseDeDatos) -> Option<PathBuf> {
+    preferencia(db, "copia_carpeta")
+        .ok()
+        .flatten()
+        .and_then(|v| v.as_str().map(PathBuf::from))
+        .filter(|c| c.is_dir())
+}
+
 /// Hace la copia automática si toca. Se llama al arrancar, en su propio hilo.
+///
+/// Con la Llave Soberana puesta (feature `suite-copias`, ADR-023), la copia automática es
+/// un `.nbbackup` cifrado en lugar del ZIP de siempre.
 pub fn automatica_si_toca(db: &BaseDeDatos, rutas: &Rutas) {
+    #[cfg(feature = "suite-copias")]
+    if let Some(r) = crate::suite::copias::automatica_si_toca(db, rutas) {
+        // `crear` ya apunta la última copia al exportar.
+        if let Err(error) = r {
+            tracing::error!(codigo = error.code(), "falló la copia cifrada automática");
+        }
+        return;
+    }
     let Ok(e) = estado(db, rutas) else { return };
     let desde = e.ultima.as_deref().and_then(|u| segundos_desde(db, u));
     if !vencida(e.cada_dias, desde) {
@@ -711,8 +759,15 @@ mod tests {
     fn una_copia_restaurada_devuelve_la_base_y_las_portadas_al_arrancar() {
         let (dir, rutas, db) = montaje("vuelta");
         let destino = dir.join("mi-copia");
+        // Lo que dejó un cierre a mitad de otra copia se va; lo demás, no.
+        for n in ["copia-1.sqlite", "copia-1.sqlite-journal", "versos.sqlite"] {
+            std::fs::write(rutas.cache.join(n), b"x").unwrap();
+        }
         let r = crear(&db, &rutas, &destino).unwrap();
         assert_eq!(r.portadas, 1);
+        assert!(!rutas.cache.join("copia-1.sqlite").exists());
+        assert!(!rutas.cache.join("copia-1.sqlite-journal").exists());
+        assert!(rutas.cache.join("versos.sqlite").exists());
         let copia = dir.join("mi-copia.nbsound-backup");
         assert!(copia.is_file());
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { textosAparte } from './aparte';
+import { registrar } from './idioma.svelte';
 import { esIdioma, idioma, idiomaDelSistema, localeActual, textos, usarIdioma } from './index';
 
 describe('el idioma de la interfaz', () => {
@@ -36,9 +37,20 @@ describe('el idioma de la interfaz', () => {
     expect(textos.nav.inicio).toBe('Inicio');
   });
 
+  it('una pantalla que se abre mientras se cambia de idioma también cambia', async () => {
+    const cambio = usarIdioma('pt');
+    const tardio = registrar(
+      { hola: 'Hola' },
+      { en: async () => ({ hola: 'Hello' }), pt: async () => ({ hola: 'Olá' }) }
+    );
+    await cambio;
+    expect(tardio.hola).toBe('Olá');
+    await usarIdioma('es');
+  });
+
   it('los grupos se pueden recorrer como objetos', async () => {
     await usarIdioma('en');
-    expect(Object.keys(textos.porRevisar.grupos)).toContain('danadas');
+    expect(Object.keys(textosAparte.porRevisar.grupos)).toContain('danadas');
     expect(Object.entries(textos.biblioteca.tipos)).toContainEqual(['Single', 'Single']);
     await usarIdioma('es');
   });

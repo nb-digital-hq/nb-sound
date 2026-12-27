@@ -14,12 +14,14 @@
   import type { Snippet } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
 
+  import { aparienciaActual } from '#lib/core/apariencia.svelte.ts';
   import { recordarDesplazamiento } from '#lib/core/desplazamiento-diferido.ts';
 
   import { bloquesNecesarios, calcularVentana, TAM_BLOQUE } from './ventana';
 
   interface Props {
     total: number;
+    /** En píxeles y a escala 100 %: con otra crece igual que lo de dentro, que va en rem. */
     altoFila: number;
     /** Devuelve las filas del bloque `b`: de `b * TAM_BLOQUE` en adelante. */
     cargarBloque: (bloque: number) => Promise<T[]>;
@@ -46,6 +48,8 @@
     clave = null
   }: Props = $props();
 
+  const alto = $derived((altoFila * aparienciaActual.actual.escala) / 100);
+
   let scrollTop = $state(0);
   /*
    * Desplazamiento rápido: más de dos filas por fotograma. Mientras dura no se
@@ -58,7 +62,7 @@
   let reposo: ReturnType<typeof setTimeout> | undefined;
 
   function alDesplazar(nuevo: number) {
-    if (Math.abs(nuevo - anterior) > altoFila * 2) rapido = true;
+    if (Math.abs(nuevo - anterior) > alto * 2) rapido = true;
     anterior = nuevo;
     scrollTop = nuevo;
     clearTimeout(reposo);
@@ -68,7 +72,7 @@
   const bloques = new SvelteMap<number, T[]>();
   const pedidos = new Set<number>();
 
-  const ventana = $derived(calcularVentana(total, altoFila, scrollTop, altoVista));
+  const ventana = $derived(calcularVentana(total, alto, scrollTop, altoVista));
 
   let recargaAplicada = 0;
   $effect(() => {
@@ -106,11 +110,11 @@
   onscroll={(e) => alDesplazar(e.currentTarget.scrollTop)}
   use:recordarDesplazamiento={clave}
 >
-  <div class="relleno" style:height="{total * altoFila}px">
+  <div class="relleno" style:height="{total * alto}px">
     <div class="filas" style:transform="translateY({ventana.desplazamiento}px)">
       {#each indices as i (i)}
         {@const item = elemento(i)}
-        <div class="fila" role="listitem" style:height="{altoFila}px">
+        <div class="fila" role="listitem" style:height="{alto}px">
           {#if item !== undefined}{@render fila(item, i, rapido)}{/if}
         </div>
       {/each}

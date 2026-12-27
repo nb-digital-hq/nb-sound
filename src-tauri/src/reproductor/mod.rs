@@ -9,7 +9,9 @@
 //! prevista ([`Cola::prevista`]). Cuando el motor la empieza por su cuenta, el
 //! servicio avanza la cola y comprueba que coincide.
 
+mod concierto;
 mod dj;
+mod extras;
 mod fragmento;
 mod guardado;
 mod mashup;
@@ -17,6 +19,7 @@ mod modos;
 pub mod persistencia;
 #[cfg(test)]
 mod pruebas;
+mod radio;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -33,9 +36,12 @@ use crate::cola::{Accion, Cola, Estado, Fila, Repeticion};
 use crate::db::BaseDeDatos;
 use crate::error::{NsError, NsResult};
 
+pub use self::concierto::{EstadoConcierto, FaseConcierto, MaterialConcierto, OrdenConcierto};
 pub use self::dj::{EstadoDj, MezclaVisible, OrdenDj};
+pub use self::extras::{EstadoSueno, Sueno};
 pub use self::modos::{Peticion, Preparador, SinPreparador};
 pub use self::persistencia::{carpeta_musica, leer_ecualizador, AjustesEcualizador};
+pub use self::radio::{AbridorVivo, ClipLocutor, EstadoRadio};
 use crate::modo_seguro::ajustes::{AjustesKaraoke, AjustesModoSeguro, EstadoModo};
 use crate::modo_seguro::intervalos::Cobertura;
 
@@ -60,6 +66,11 @@ pub enum Orden {
         justo_despues: bool,
     },
     Quitar(usize),
+    /// Una canción pedida por un invitado del Modo fiesta: se encola y se
+    /// recuerda de dónde vino, para poder quitarlas todas juntas.
+    AgregarDeFiesta(i64),
+    /// Quita de la cola las que pidió la fiesta (salvo la que suena).
+    QuitarDeFiesta,
     Mover {
         desde: usize,
         hasta: usize,
@@ -106,6 +117,69 @@ pub enum Orden {
     },
     /// Deja de tocar el mashup (se borró) y devuelve la cola.
     DetenerMashup,
+    /// Sintoniza una emisora propia (ADR-021): suena su directo.
+    Emisora {
+        id: i64,
+        reloj: crate::radio::reloj::Reloj,
+        color: crate::audio::efectos::Color,
+    },
+    /// Sintoniza una emisora en vivo, ya admitida por la puerta de red.
+    EnVivo {
+        uuid: String,
+        abridor: AbridorVivo,
+    },
+    /// Deja la radio y devuelve la cola.
+    SalirRadio,
+    /// Lo que el locutor dirá en una emisión de la emisora que suena.
+    ClipRadio(ClipLocutor),
+    /// El locutor habla ya, suene lo que suene (dedicatorias, DJ Privado).
+    Hablar(ClipLocutor),
+    /// La prueba de una voz en Ajustes: suena siempre, aunque no haya nada
+    /// reproduciéndose; si hay música, la atenúa mientras habla.
+    ProbarVoz(ClipLocutor),
+    /// Toca lo que hay abierto en el editor de Studio; la música se pausa.
+    Mesa(Arc<crate::estudio::mesa::MandoMesa>),
+    /// El concierto virtual (ADR-027).
+    Concierto(OrdenConcierto),
+    /// Transpone lo que suena, en semitonos (−6 a 6).
+    Tono(f32),
+    /// Repite un tramo de la canción que suena; `None` lo quita.
+    Bucle(Option<(f64, f64)>),
+    /// Pone o quita el temporizador de sueño; con el coro, dónde acaba.
+    Sueno {
+        modo: Option<Sueno>,
+        fin_de_coro: Option<f64>,
+        /// Con `Despedida`: lo que dice el locutor antes de apagar la radio.
+        despedida: Option<ClipLocutor>,
+    },
+}
+
+impl Orden {
+    /// Lo que se atiende sin dejar la radio, un mashup, un concierto o un
+    /// fragmento: los ajustes de sonido, las peticiones de la fiesta, ordenar la
+    /// cola que espera y los avisos de lo que se prepara en segundo plano.
+    fn no_deja_el_modo(&self) -> bool {
+        matches!(
+            self,
+            Self::Volumen(_)
+                | Self::Ecualizador(_)
+                | Self::Normalizar(_)
+                | Self::Hablar(_)
+                | Self::ProbarVoz(_)
+                | Self::Tono(_)
+                | Self::Sueno { .. }
+                | Self::AgregarDeFiesta(_)
+                | Self::QuitarDeFiesta
+                | Self::Mover { .. }
+                | Self::Vaciar {
+                    salvo_la_actual: true,
+                }
+                | Self::LetraLista(_)
+                | Self::InstrumentalListo(_)
+                | Self::AjustesModoSeguro(_)
+                | Self::AjustesKaraoke(_)
+        )
+    }
 }
 
 /// Lo que ve la interfaz. Se publica entera cada vez que cambia algo.
@@ -122,6 +196,10 @@ pub struct Instantanea {
     pub indice_cola: Option<u32>,
     #[ts(type = "number[]")]
     pub cola: Vec<i64>,
+    /// Las de la cola que pidió el Modo fiesta (para marcarlas y quitarlas).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, type = "number[]")]
+    pub cola_fiesta: Vec<i64>,
     pub aleatorio: bool,
     /// `ninguno`, `todo` o `uno`.
     pub repeticion: String,
@@ -152,6 +230,26 @@ pub struct Instantanea {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "number")]
     pub mashup_id: Option<i64>,
+    /// Suena la radio: qué emisora y qué emisión.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub radio: Option<EstadoRadio>,
+    /// Suena un concierto: por dónde va.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub concierto: Option<EstadoConcierto>,
+    /// El tono del karaoke, si no es el original.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tono: Option<f32>,
+    /// El tramo que se repite, en segundos.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub bucle: Option<(f64, f64)>,
+    /// El temporizador de sueño.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sueno: Option<EstadoSueno>,
 }
 
 /// Un aviso para la interfaz: el código canónico del error y la pista.
@@ -215,6 +313,15 @@ pub struct Servicio<B: Backend> {
     dj: Option<dj::ModoDj>,
     fragmento: Option<fragmento::Fragmento>,
     mashup: Option<mashup::MashupSonando>,
+    radio: Option<radio::RadioSonando>,
+    concierto: Option<concierto::ConciertoSonando>,
+    /// Hasta cuándo habla el locutor (la música vuelve al acabar).
+    voz_hasta: Option<Instant>,
+    /// Las canciones que encoló el Modo fiesta y siguen en la cola.
+    de_fiesta: std::collections::HashSet<i64>,
+    sueno: Option<extras::Temporizador>,
+    /// El tramo en bucle y la ficha en la que se pidió.
+    bucle: Option<(u64, (f64, f64))>,
     /// El perfil del equipo para mezclar por capas.
     equipo: crate::dj::equipo::Equipo,
     /// La posición guardada de la cola, para devolverla tras una sesión del DJ que
@@ -257,6 +364,12 @@ impl<B: Backend> Servicio<B> {
             dj: None,
             fragmento: None,
             mashup: None,
+            radio: None,
+            concierto: None,
+            voz_hasta: None,
+            de_fiesta: std::collections::HashSet::new(),
+            sueno: None,
+            bucle: None,
             equipo: crate::dj::equipo::Equipo::default(),
             cola_seg_restaurada: 0.0,
             modos: modos::Modos::nuevos(Box::new(SinPreparador)),
@@ -285,7 +398,7 @@ impl<B: Backend> Servicio<B> {
 
     /// Lee la sesión guardada y las preferencias y las aplica sin empezar a sonar.
     fn restaurar(&mut self) -> NsResult<()> {
-        let (sesion, eq) = {
+        let (sesion, mut eq) = {
             let conn = self.db.conexion()?;
             (
                 persistencia::leer_sesion(&conn)?,
@@ -295,6 +408,11 @@ impl<B: Backend> Servicio<B> {
         self.volumen = sesion.volumen;
         self.normalizar = sesion.normalizar;
         self.motor.volumen(sesion.volumen);
+        // Los dos a la vez se sumarían: si quedaron encendidos, sigue Estudio.
+        if eq.activo && crate::estudio::control::leer(&self.db)?.encendido {
+            eq.activo = false;
+            persistencia::guardar_ecualizador(&self.db, &eq)?;
+        }
         self.aplicar_ecualizador(&eq);
         self.cola.fijar_repeticion(sesion.repeticion);
         self.cola_seg_restaurada = sesion.posicion_seg;
@@ -436,7 +554,18 @@ impl<B: Backend> Servicio<B> {
     fn preparar_siguiente(&mut self) {
         // En una sesión del DJ, lo siguiente lo decide la mezcla; en un fragmento
         // o un mashup, no hay siguiente.
-        if self.en_dj() || self.fragmento.is_some() || self.mashup.is_some() {
+        if self.en_dj()
+            || self.fragmento.is_some()
+            || self.mashup.is_some()
+            || self.radio.is_some()
+            || self.concierto.is_some()
+        {
+            return;
+        }
+        // Detenida (la sesión recién restaurada), el motor tomaría lo siguiente
+        // como lo primero y empezaría a sonar solo.
+        if self.cola.estado() == Estado::Detenido {
+            self.prevista = None;
             return;
         }
         // Las fichas viejas ya no van a volver en ningún evento que importe.
@@ -466,6 +595,27 @@ impl<B: Backend> Servicio<B> {
 
     /// Atiende una orden de la interfaz.
     pub fn atender(&mut self, orden: Orden) {
+        if let Orden::Mesa(m) = orden {
+            // Suene lo que suene, en cualquier modo, se pausa como desde la barra.
+            if self.instantanea().estado == "reproduciendo" {
+                self.atender(Orden::PausarReanudar);
+            }
+            self.motor.mesa(m);
+            return;
+        }
+        if let Orden::Concierto(o) = orden {
+            self.atender_concierto(o);
+            self.publicar();
+            return;
+        }
+        if self.interceptar_concierto(&orden) {
+            self.publicar();
+            return;
+        }
+        if self.interceptar_radio(&orden) {
+            self.publicar();
+            return;
+        }
         if self.interceptar_mashup(&orden) {
             self.publicar();
             return;
@@ -501,12 +651,65 @@ impl<B: Backend> Servicio<B> {
                 self.tocar_mashup(mashup_id, ruta, duracion_seg, desde_seg);
                 Accion::Nada
             }
-            Orden::DetenerMashup => Accion::Nada,
-            Orden::ReproducirPistas { ids, desde } => self.cola.reproducir_cola(
-                ids.into_iter().map(|pista_id| Fila { pista_id }).collect(),
-                desde,
-            ),
-            Orden::ReproducirPista(pista_id) => self.cola.reproducir_pista(Fila { pista_id }),
+            Orden::DetenerMashup
+            | Orden::SalirRadio
+            | Orden::ClipRadio(_)
+            | Orden::Mesa(_)
+            | Orden::Concierto(_) => Accion::Nada,
+            Orden::Emisora { id, reloj, color } => {
+                self.tocar_emisora(id, reloj, color);
+                self.publicar();
+                return;
+            }
+            Orden::EnVivo { uuid, abridor } => {
+                self.tocar_vivo(uuid, abridor.0);
+                self.publicar();
+                return;
+            }
+            Orden::Hablar(clip) => {
+                self.decir(&clip);
+                Accion::Nada
+            }
+            Orden::ProbarVoz(clip) => {
+                let dura =
+                    self.motor
+                        .probar_voz(Arc::clone(&clip.frames), clip.tasa, clip.atenuacion_db);
+                self.voz_hasta = Some(Instant::now() + dura + Duration::from_millis(150));
+                Accion::Nada
+            }
+            Orden::Tono(t) => {
+                self.fijar_tono(t);
+                Accion::Nada
+            }
+            Orden::Bucle(t) => {
+                self.fijar_bucle(t);
+                Accion::Nada
+            }
+            Orden::Sueno {
+                modo,
+                fin_de_coro,
+                despedida,
+            } => {
+                self.fijar_sueno(modo, fin_de_coro, despedida);
+                Accion::Nada
+            }
+            // Poner otra cosa no se lleva las peticiones de la fiesta que faltan:
+            // vuelven a quedar justo después de lo que empieza.
+            Orden::ReproducirPistas { ids, desde } => {
+                let pendientes = self.fiesta_pendiente();
+                let a = self.cola.reproducir_cola(
+                    ids.into_iter().map(|pista_id| Fila { pista_id }).collect(),
+                    desde,
+                );
+                self.reponer_fiesta(&pendientes);
+                a
+            }
+            Orden::ReproducirPista(pista_id) => {
+                let pendientes = self.fiesta_pendiente();
+                let a = self.cola.reproducir_pista(Fila { pista_id });
+                self.reponer_fiesta(&pendientes);
+                a
+            }
             Orden::ReproducirIndice(i) => self.cola.reproducir_indice(i).unwrap_or(Accion::Nada),
             Orden::PausarReanudar => self.cola.pausar_reanudar(),
             Orden::Siguiente => self.cola.siguiente(),
@@ -544,6 +747,15 @@ impl<B: Backend> Servicio<B> {
                 Accion::Nada
             }
             Orden::Quitar(i) => self.cola.quitar(i),
+            Orden::AgregarDeFiesta(id) => {
+                self.agregar_de_fiesta(id);
+                Accion::Nada
+            }
+            Orden::QuitarDeFiesta => {
+                let fiesta = std::mem::take(&mut self.de_fiesta);
+                self.cola.quitar_si(|f| fiesta.contains(&f.pista_id));
+                Accion::Nada
+            }
             Orden::Mover { desde, hasta } => {
                 self.cola.mover(desde, hasta);
                 Accion::Nada
@@ -557,6 +769,10 @@ impl<B: Backend> Servicio<B> {
                 }
             }
             Orden::Purgar(id) => self.cola.purgar(id),
+            Orden::Ecualizador(a) if a.activo && self.motor.estudio().en_uso() => {
+                self.avisar(NsError::InvalidInput, None);
+                Accion::Nada
+            }
             Orden::Ecualizador(a) => {
                 self.aplicar_ecualizador(&a);
                 if let Err(e) = persistencia::guardar_ecualizador(&self.db, &a) {
@@ -654,6 +870,7 @@ impl<B: Backend> Servicio<B> {
     }
 
     fn aplicar_ecualizador(&mut self, a: &AjustesEcualizador) {
+        self.motor.estudio().con_sencillo(a.activo);
         if !a.activo {
             self.motor.sin_ecualizador();
             return;
@@ -667,9 +884,141 @@ impl<B: Backend> Servicio<B> {
         }
     }
 
+    /// Encola una petición de la fiesta. Suenan en el orden en que llegan y antes
+    /// que el resto de la cola: detrás de la última petición pendiente.
+    ///
+    /// La cola reconoce la canción que suena por su pista: con la misma canción
+    /// dos veces, al pasar a la siguiente volvía a sonar la misma y la marca de la
+    /// fiesta se iba a la que acababa de sonar. Por eso una petición nunca
+    /// duplica una fila: la que ya suena no se vuelve a encolar, la ya pedida no
+    /// se pide dos veces y la que ya está en la cola se mueve a su turno.
+    fn agregar_de_fiesta(&mut self, id: i64) {
+        let pendientes = self.fiesta_pendiente();
+        if pendientes.iter().any(|(_, f)| f.pista_id == id) {
+            return;
+        }
+        let actual = self.cola.indice();
+        if actual
+            .and_then(|i| self.cola.filas().get(i))
+            .is_some_and(|f| f.pista_id == id)
+        {
+            return;
+        }
+        let tras = pendientes
+            .last()
+            .map(|(i, _)| i + 1)
+            .or_else(|| actual.map(|i| i + 1))
+            .unwrap_or(0);
+        self.podar_fiesta();
+        self.de_fiesta.insert(id);
+        match self.cola.filas().iter().position(|f| f.pista_id == id) {
+            // Al sacarla de antes de su turno, el turno se corre una fila.
+            Some(p) => self.cola.mover(p, if p < tras { tras - 1 } else { tras }),
+            None => self.cola.agregar_en(tras, Fila { pista_id: id }),
+        }
+    }
+
+    /// Olvida las peticiones que ya sonaron: una canción que se vuelva a añadir a
+    /// mano después no cuenta como de la fiesta.
+    fn podar_fiesta(&mut self) {
+        if self.de_fiesta.is_empty() {
+            return;
+        }
+        let desde = self.cola.indice().unwrap_or(0);
+        let vigentes: std::collections::HashSet<i64> = self
+            .cola
+            .filas()
+            .iter()
+            .skip(desde)
+            .map(|f| f.pista_id)
+            .collect();
+        self.de_fiesta.retain(|id| vigentes.contains(id));
+    }
+
+    /// Las peticiones de la fiesta que aún no han sonado: (índice en la cola, fila).
+    fn fiesta_pendiente(&self) -> Vec<(usize, Fila)> {
+        if self.de_fiesta.is_empty() {
+            return Vec::new();
+        }
+        let desde = self.cola.indice().map_or(0, |i| i + 1);
+        self.cola
+            .filas()
+            .iter()
+            .enumerate()
+            .skip(desde)
+            .filter(|(_, f)| self.de_fiesta.contains(&f.pista_id))
+            .map(|(i, f)| (i, *f))
+            .collect()
+    }
+
+    /// Vuelve a poner `pendientes` (en su orden) justo después de lo que suena.
+    fn reponer_fiesta(&mut self, pendientes: &[(usize, Fila)]) {
+        let ya = self.fiesta_pendiente();
+        let mut tras = self.cola.indice().map_or(0, |i| i + 1);
+        for (_, f) in pendientes {
+            if ya.iter().any(|(_, g)| g.pista_id == f.pista_id) {
+                continue;
+            }
+            self.cola.agregar_en(tras, *f);
+            tras += 1;
+        }
+    }
+
+    /// Con la radio, una sesión del DJ o un mashup, una petición aceptada de la
+    /// fiesta no se queda esperando para siempre: al cambiar de canción (o al
+    /// acabar el modo) se deja ese modo y suena la primera petición.
+    fn pasar_a_la_fiesta(&mut self) -> bool {
+        let Some((indice, _)) = self.fiesta_pendiente().first().copied() else {
+            return false;
+        };
+        if self.radio.is_some() {
+            self.salir_radio();
+        }
+        if self.dj.is_some() {
+            self.salir_dj();
+        }
+        if self.mashup.is_some() {
+            self.cortar_mashup();
+        }
+        if let Some(a) = self.cola.reproducir_indice(indice) {
+            self.ejecutar(a);
+        }
+        true
+    }
+
     /// Atiende lo que contó el motor. Se llama a menudo desde el hilo del servicio.
     pub fn atender_motor(&mut self) {
         let eventos: Vec<EventoMotor> = self.motor.eventos().collect();
+        if self.tic_extras() {
+            self.publicar();
+        }
+        if self.concierto.is_some() {
+            let terminada = self.acabo_la_del_concierto(&eventos);
+            if self.tic_concierto(terminada) {
+                self.pasar_a_la_fiesta();
+                self.guardar();
+            }
+            self.publicar();
+            return;
+        }
+        if self.radio.is_some() {
+            let terminada = eventos.iter().any(|e| {
+                matches!(
+                    e,
+                    EventoMotor::ColaTerminada | EventoMotor::PistaIlegible { .. }
+                )
+            });
+            let empezo = eventos.iter().find_map(|e| match e {
+                EventoMotor::PistaEmpieza { ficha } => Some(*ficha),
+                _ => None,
+            });
+            self.tic_radio(empezo, terminada);
+            if (empezo.is_some() || self.radio.is_none()) && self.pasar_a_la_fiesta() {
+                self.guardar();
+            }
+            self.publicar();
+            return;
+        }
         if self.mashup.is_some() {
             let terminada = eventos.iter().any(|e| {
                 matches!(
@@ -678,6 +1027,7 @@ impl<B: Backend> Servicio<B> {
                 )
             });
             if self.tic_mashup(terminada) {
+                self.pasar_a_la_fiesta();
                 self.guardar();
             }
             self.publicar();
@@ -698,8 +1048,13 @@ impl<B: Backend> Servicio<B> {
         }
         if self.en_dj() {
             let hubo = !eventos.is_empty();
+            let antes = self.dj.as_ref().map(|d| d.indice);
             self.eventos_dj(eventos);
-            if self.tic_dj() || hubo {
+            let cambio = self.tic_dj();
+            // Empezó otra pista de la sesión (o la sesión acabó): turno de la fiesta.
+            let otra = self.dj.as_ref().map(|d| d.indice) != antes;
+            // (`pasar_a_la_fiesta` va primero: tiene efecto aunque no haga falta guardar.)
+            if (otra && self.pasar_a_la_fiesta()) || cambio || hubo {
                 self.guardar();
             }
             self.publicar();
@@ -787,6 +1142,8 @@ impl<B: Backend> Servicio<B> {
         let posicion_seg = self
             .cola_seg_mashup()
             .or_else(|| self.cola_seg_fragmento())
+            .or_else(|| self.cola_seg_radio())
+            .or_else(|| self.cola_seg_concierto())
             .or_else(|| self.guardar_dj())
             .unwrap_or(de_la_cola);
         let sesion = persistencia::Sesion {
@@ -826,6 +1183,18 @@ impl<B: Backend> Servicio<B> {
             duracion_seg: actual.map_or(0.0, |s| s.duracion_seg),
             indice_cola: self.cola.indice().map(|i| i as u32),
             cola: self.cola.filas().iter().map(|f| f.pista_id).collect(),
+            cola_fiesta: {
+                let mut v: Vec<i64> = self
+                    .cola
+                    .filas()
+                    .iter()
+                    .map(|f| f.pista_id)
+                    .filter(|id| self.de_fiesta.contains(id))
+                    .collect();
+                v.sort_unstable();
+                v.dedup();
+                v
+            },
             aleatorio: self.cola.aleatorio(),
             repeticion: texto_repeticion(self.cola.repeticion()).to_owned(),
             volumen: self.volumen,
@@ -840,14 +1209,22 @@ impl<B: Backend> Servicio<B> {
             dj: None,
             ciego: false,
             mashup_id: None,
+            radio: None,
+            concierto: None,
+            tono: Some(self.motor.semitonos()).filter(|t| t.abs() > 0.01),
+            bucle: self.bucle_visible(),
+            sueno: self.estado_sueno(),
         };
         self.instantanea_dj(&mut i);
         self.instantanea_fragmento(&mut i);
         self.instantanea_mashup(&mut i);
+        self.instantanea_radio(&mut i);
+        self.instantanea_concierto(&mut i);
         i
     }
 
     fn publicar(&mut self) {
+        self.podar_fiesta();
         let i = self.instantanea();
         if self.ultima.as_ref() != Some(&i) {
             self.oyente.instantanea(&i);
@@ -882,11 +1259,37 @@ enum Mensaje {
     Cerrar(Sender<()>),
 }
 
+/// Cada cuánto, como mucho, sale una instantánea en la que solo avanzó la
+/// posición. La interfaz, el móvil y la fiesta interpolan entre una y otra.
+const AVANCE_CADA: Duration = Duration::from_secs(1);
+/// Una posición que se separa más que esto de la esperada es un salto (buscar):
+/// sale ya.
+const SALTO_SEG: f64 = 0.75;
+
 /// Reenvía al oyente de verdad y se queda con la última instantánea para quien
-/// la pida.
+/// la pida. Mientras suena, la posición cambia en cada vuelta del servicio
+/// (cada 40 ms): mandar la instantánea entera (cola incluida) tantas veces
+/// tenía la ventana y WebKit ocupados sin que nada nuevo se viera. Lo que no es
+/// solo avance sale al momento; el avance, una vez por segundo.
 struct Guardian {
     interior: Box<dyn Oyente>,
     ultima: Arc<RwLock<Option<Instantanea>>>,
+    enviada: std::sync::Mutex<Option<(Instant, Instantanea)>>,
+}
+
+/// Si `nueva` solo difiere de `antes` en un avance normal de la posición.
+fn solo_avance(antes: &Instantanea, desde: Duration, nueva: &Instantanea) -> bool {
+    let esperada = if antes.estado == "reproduciendo" {
+        antes.posicion_seg + desde.as_secs_f64()
+    } else {
+        antes.posicion_seg
+    };
+    if (nueva.posicion_seg - esperada).abs() > SALTO_SEG {
+        return false;
+    }
+    let mut igual = nueva.clone();
+    igual.posicion_seg = antes.posicion_seg;
+    igual == *antes
 }
 
 impl Oyente for Guardian {
@@ -894,6 +1297,18 @@ impl Oyente for Guardian {
         if let Ok(mut u) = self.ultima.write() {
             *u = Some(i.clone());
         }
+        let mut enviada = self
+            .enviada
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((cuando, antes)) = enviada.as_ref() {
+            let desde = cuando.elapsed();
+            if desde < AVANCE_CADA && solo_avance(antes, desde, i) {
+                return;
+            }
+        }
+        *enviada = Some((Instant::now(), i.clone()));
+        drop(enviada);
         self.interior.instantanea(i);
     }
 
@@ -920,6 +1335,7 @@ impl Reproductor {
         let guardian = Guardian {
             interior: oyente,
             ultima: Arc::clone(&instantanea),
+            enviada: std::sync::Mutex::new(None),
         };
         let (tx, rx) = mpsc::channel::<Mensaje>();
         let (listo_tx, listo_rx) = mpsc::channel::<NsResult<()>>();

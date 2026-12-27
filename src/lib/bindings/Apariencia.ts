@@ -20,7 +20,11 @@ colorPorPortada: boolean,
  * Cerrar la ventana la esconde en la bandeja en vez de salir. Apagado de
  * fábrica: quien cierra con la X espera que NB Sound se cierre.
  */
-seguirEnBandeja: boolean, nombreUsuario: string | null, 
+seguirEnBandeja: boolean, 
+/**
+ * Las versiones creadas en Estudio se ven también en el resto de la aplicación.
+ */
+mostrarVersiones: boolean, nombreUsuario: string | null, 
 /**
  * `es`, `en` o `pt`; `None` la primera vez, cuando aún no se eligió ninguno.
  */

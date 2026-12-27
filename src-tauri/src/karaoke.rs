@@ -238,11 +238,21 @@ pub(crate) fn cargar(ruta: &Path) -> NsResult<(Vec<f32>, Vec<f32>)> {
 }
 
 /// Lleva el audio a la tasa del modelo.
-pub(crate) fn remuestrear(izq: &[f32], der: &[f32], origen: u32) -> NsResult<(Vec<f32>, Vec<f32>)> {
+pub(crate) fn remuestrear(izq: &[f32], der: &[f32], origen: u32) -> NsResult<Estereo> {
+    remuestrear_a(izq, der, origen, TASA)
+}
+
+/// Lleva el audio de una tasa a otra, alineado con el original.
+pub(crate) fn remuestrear_a(
+    izq: &[f32],
+    der: &[f32],
+    origen: u32,
+    destino: u32,
+) -> NsResult<Estereo> {
     let trozo = 4096;
-    let mut rs = FftFixedIn::<f32>::new(origen as usize, TASA as usize, trozo, 2, 2)
+    let mut rs = FftFixedIn::<f32>::new(origen as usize, destino as usize, trozo, 2, 2)
         .map_err(|_| NsError::Internal)?;
-    let esperado = (izq.len() as f64 * f64::from(TASA) / f64::from(origen)).round() as usize;
+    let esperado = (izq.len() as f64 * f64::from(destino) / f64::from(origen)).round() as usize;
     let (mut a, mut b) = (Vec::with_capacity(esperado), Vec::with_capacity(esperado));
     let mut i = 0;
     while i + trozo <= izq.len() {
@@ -275,9 +285,8 @@ pub(crate) fn remuestrear(izq: &[f32], der: &[f32], origen: u32) -> NsResult<(Ve
     ))
 }
 
-/// WAV PCM de 16 bits, estéreo, a 44,1 kHz. Solo lo usan las pruebas, para
-/// fabricar audio de entrada sin depender de archivos del repositorio.
-#[cfg(test)]
+/// WAV PCM de 16 bits, estéreo, a 44,1 kHz: lo que exporta Studio y lo que
+/// fabrican las pruebas como audio de entrada.
 pub(crate) fn escribir_wav(destino: &Path, izq: &[f32], der: &[f32]) -> NsResult<u64> {
     use std::io::Write as _;
     let n = izq.len().min(der.len());
@@ -847,6 +856,13 @@ fn una(
         )?;
         return Ok(false);
     }
+    // Mientras esperaba el turno, «¿Quién canta?» o Estudio pudieron separar esta
+    // misma y dejarla hecha; o se quitó de la cola.
+    let ahora = estado_de(db, pista)?;
+    if ahora.as_deref() != Some("separando") {
+        avisar((ahora.as_deref() == Some("lista")).then_some(pista));
+        return Ok(true);
+    }
     let resultado =
         preparar_instrumental(rutas, modelo, &audio, sha.as_deref(), &destino, &mut |f| {
             if f - ultimo >= 0.01 {
@@ -900,6 +916,17 @@ fn una(
     Ok(true)
 }
 
+fn estado_de(db: &BaseDeDatos, pista: i64) -> NsResult<Option<String>> {
+    db.conexion()?
+        .query_row(
+            "SELECT estado FROM stems WHERE pista_id = ?1",
+            [pista],
+            |f| f.get(0),
+        )
+        .optional()
+        .map_err(|_| NsError::StorageFailure)
+}
+
 static TURNO: Mutex<()> = Mutex::new(());
 
 /// Una sola sesión de HTDemucs a la vez en todo el programa: cada una llega a
@@ -912,6 +939,8 @@ pub fn turno() -> std::sync::MutexGuard<'static, ()> {
 /// para otra cosa (los mashups): el instrumental es la mezcla menos la voz, el
 /// mismo cálculo que [`separar`], y no se vuelve a pasar el modelo.
 /// Solo actúa si la pista tiene su fila en `pendiente`; devuelve si la completó.
+/// Con el `turno` en la mano también vale `separando`: la cola la eligió, pero aún
+/// espera para empezar, y al llegarle el turno verá que ya está ([`una`]).
 ///
 /// # Errors
 ///
@@ -919,16 +948,21 @@ pub fn turno() -> std::sync::MutexGuard<'static, ()> {
 pub fn completar_desde_stems(
     db: &BaseDeDatos,
     rutas: &Rutas,
-    pista: i64,
-    sha: Option<&str>,
+    (pista, sha): (i64, Option<&str>),
     mezcla: (&[f32], &[f32]),
     voz: (&[f32], &[f32]),
+    turno: Option<&std::sync::MutexGuard<'static, ()>>,
 ) -> NsResult<bool> {
+    let en_espera = if turno.is_some() {
+        "separando"
+    } else {
+        "pendiente"
+    };
     let pendiente: bool = db
         .conexion()?
         .query_row(
-            "SELECT count(*) FROM stems WHERE pista_id = ?1 AND estado = 'pendiente'",
-            [pista],
+            "SELECT count(*) FROM stems WHERE pista_id = ?1 AND estado IN ('pendiente', ?2)",
+            params![pista, en_espera],
             |f| f.get::<_, i64>(0),
         )
         .map_err(|_| NsError::StorageFailure)?
@@ -946,8 +980,8 @@ pub fn completar_desde_stems(
         "UPDATE stems SET estado = 'lista', instrumental = ?2, bytes = ?3, modelo = ?4,
              sha256 = ?5, error = NULL,
              terminada_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE pista_id = ?1 AND estado = 'pendiente'",
-        params![pista, relativa, bytes as i64, MODELO, sha],
+         WHERE pista_id = ?1 AND estado IN ('pendiente', ?6)",
+        params![pista, relativa, bytes as i64, MODELO, sha, en_espera],
     )?;
     Ok(true)
 }

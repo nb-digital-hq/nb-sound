@@ -2,8 +2,8 @@
 
 > **Estado:** Implementado.
 
-| Archivo | Para qué |
-|---|---|
+| Archivo                    | Para qué                                                                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `clave-de-publicacion.pem` | La clave pública Ed25519 de NB Digital, con la que se comprueba `SHA256SUMS.sig` en cada publicación ([publicación](../../developer/releases.md)) |
 
 La clave pública del actualizador, con la que la aplicación comprueba cada paquete antes de instalarlo, está en

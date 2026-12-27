@@ -10,9 +10,9 @@
 //! diccionario (`check-i18n`), y la activación del análisis solo cuenta si es de
 //! esta versión (ver `analisis.rs`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::biblioteca::{self, PistaResumen};
@@ -28,7 +28,7 @@ const POR_SECCION: usize = 8;
 pub const LIMITE_MAXIMO: u32 = 200;
 
 /// Lo que se puede pedir.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "../../src/lib/bindings/")]
 #[serde(rename_all = "camelCase")]
 pub enum Intencion {
@@ -487,9 +487,68 @@ pub fn candidatos_con_confianza(
     if pesos.is_empty() {
         return Ok(Vec::new());
     }
+    con_pesos(db, &pesos, confianza_minima, limite)
+}
+
+/// Las canciones con un ánimo claro, para filtrar otra búsqueda.
+///
+/// # Errors
+///
+/// [`NsError::StorageFailure`] si la consulta falla.
+pub fn con_animo(db: &BaseDeDatos, animo: Intencion) -> NsResult<Vec<i64>> {
+    con_pesos(db, &[(animo, 1.0)].into(), CONFIANZA_MINIMA, usize::MAX)
+}
+
+/// Cuánta energía tiene una canción frente a las demás de la biblioteca.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../src/lib/bindings/")]
+#[serde(rename_all = "snake_case")]
+pub enum NivelEnergia {
+    Baja,
+    Media,
+    Alta,
+}
+
+/// Las canciones de un nivel de energía: cada uno es un tercio de la biblioteca, así
+/// que siempre reparte, sea de baladas o de fiesta. La energía medida a fondo y la
+/// aproximada no comparten escala: cada una se ordena por su lado.
+///
+/// # Errors
+///
+/// [`NsError::StorageFailure`] si la consulta falla.
+pub fn con_energia(db: &BaseDeDatos, nivel: NivelEnergia) -> NsResult<HashSet<i64>> {
+    let conn = db.conexion()?;
+    let mut s = conn
+        .prepare_cached(
+            "SELECT id FROM (
+                 SELECT p.id, ntile(3) OVER (
+                     PARTITION BY ap.activacion IS NULL
+                     ORDER BY coalesce(ap.activacion, r.energia), p.id) AS tercio
+                 FROM pistas p
+                 LEFT JOIN analisis_profundo ap ON ap.pista_id = p.id
+                 LEFT JOIN rasgos r ON r.pista_id = p.id
+                 WHERE p.estado = 'biblioteca'
+                   AND coalesce(ap.activacion, r.energia) IS NOT NULL)
+             WHERE tercio = ?1",
+        )
+        .map_err(|_| NsError::StorageFailure)?;
+    let r = s
+        .query_map([nivel as i64 + 1], |f| f.get(0))
+        .map_err(|_| NsError::StorageFailure)?
+        .collect::<rusqlite::Result<_>>()
+        .map_err(|_| NsError::StorageFailure)?;
+    Ok(r)
+}
+
+fn con_pesos(
+    db: &BaseDeDatos,
+    pesos: &BTreeMap<Intencion, f64>,
+    confianza_minima: f64,
+    limite: usize,
+) -> NsResult<Vec<i64>> {
     let mut candidatas: Vec<(f64, i64)> = filas(db)?
         .into_iter()
-        .map(|(id, m)| (m.puntuacion(&pesos), id))
+        .map(|(id, m)| (m.puntuacion(pesos), id))
         .filter(|(p, _)| *p >= confianza_minima)
         .collect();
     candidatas.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
@@ -527,7 +586,7 @@ pub fn descubrir(db: &BaseDeDatos, consulta: &str, limite: u32) -> NsResult<Desc
     candidatas.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     candidatas.truncate(limite.clamp(1, LIMITE_MAXIMO) as usize);
 
-    let mut usadas = std::collections::HashSet::new();
+    let mut usadas = HashSet::new();
     let mut secciones = Vec::new();
     for (id, puntuar) in secciones_de(&intenciones) {
         let mut orden: Vec<(f64, f64, i64)> = candidatas
@@ -686,5 +745,33 @@ mod tests {
         let m = filas(&db).unwrap().remove(0).1;
         let p = m.profundo.unwrap();
         assert_eq!((p.feliz, p.activacion), (0.4, 0.0));
+    }
+
+    #[test]
+    fn cada_nivel_de_energia_es_un_tercio_y_no_mezcla_escalas() {
+        // Todas movidas: aun así, unas lo son menos que otras.
+        let db = base(&[
+            (1, 0.80, 0.1, 120.0),
+            (2, 0.99, 0.1, 120.0),
+            (3, 0.90, 0.1, 120.0),
+            (4, 0.50, 0.1, 120.0),
+            (5, 0.50, 0.1, 120.0),
+            (6, 0.50, 0.1, 120.0),
+        ]);
+        // Las medidas a fondo van por su lado: 0,4 es poco allí y 0,7, mucho.
+        for (id, activacion) in [(4, 0.7), (5, 0.4), (6, 0.55)] {
+            db.conexion()
+                .unwrap()
+                .execute(
+                    "INSERT INTO analisis_profundo (pista_id, version, activacion)
+                     VALUES (?1, 'v', ?2)",
+                    rusqlite::params![id, activacion],
+                )
+                .unwrap();
+        }
+        let de = |n| con_energia(&db, n).unwrap();
+        assert_eq!(de(NivelEnergia::Baja), HashSet::from([1, 5]));
+        assert_eq!(de(NivelEnergia::Media), HashSet::from([3, 6]));
+        assert_eq!(de(NivelEnergia::Alta), HashSet::from([2, 4]));
     }
 }

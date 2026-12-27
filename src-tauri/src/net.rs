@@ -38,13 +38,18 @@ pub enum Servicio {
     Deezer,
     Wikipedia,
     TheAudioDb,
+    /// El directorio abierto de emisoras en vivo (ADR-021).
+    RadioBrowser,
+    /// Las emisoras en vivo que el usuario sintoniza: sus anfitriones no se
+    /// conocen de antemano y se admiten uno a uno al elegir cada emisora.
+    RadioEnVivo,
     ProveedorIa,
     Agregados,
     Actualizaciones,
 }
 
 impl Servicio {
-    pub const TODOS: [Servicio; 12] = [
+    pub const TODOS: [Servicio; 14] = [
         Servicio::AcoustId,
         Servicio::MusicBrainz,
         Servicio::CoverArtArchive,
@@ -54,6 +59,8 @@ impl Servicio {
         Servicio::Deezer,
         Servicio::Wikipedia,
         Servicio::TheAudioDb,
+        Servicio::RadioBrowser,
+        Servicio::RadioEnVivo,
         Servicio::ProveedorIa,
         Servicio::Agregados,
         Servicio::Actualizaciones,
@@ -72,6 +79,10 @@ impl Servicio {
             Self::Deezer => &["api.deezer.com", ".dzcdn.net"],
             Self::Wikipedia => &[".wikipedia.org", ".wikimedia.org"],
             Self::TheAudioDb => &["www.theaudiodb.com", "r2.theaudiodb.com"],
+            // Los espejos del directorio se reparten por DNS bajo el mismo dominio.
+            Self::RadioBrowser => &["all.api.radio-browser.info", ".api.radio-browser.info"],
+            // Sin anfitriones fijos: los admite [`Red::admitir_emisora`].
+            Self::RadioEnVivo => &[],
             Self::ProveedorIa => &["api.anthropic.com", "api.openai.com"],
             Self::Agregados => &["github.com", ".githubusercontent.com", "huggingface.co"],
             // El manifiesto `latest.json` y los instaladores de las publicaciones; GitHub
@@ -102,7 +113,7 @@ pub struct PoliticaDeRed {
 }
 
 impl PoliticaDeRed {
-    fn comprobar(&self, servicio: Servicio) -> NsResult<()> {
+    pub fn comprobar(&self, servicio: Servicio) -> NsResult<()> {
         if !self.general {
             return Err(NsError::NetworkDisabled);
         }
@@ -121,6 +132,9 @@ const TOPE_EN_MEMORIA: u64 = 16 * 1024 * 1024;
 pub struct Red {
     politica: RwLock<PoliticaDeRed>,
     agente: ureq::Agent,
+    /// Los anfitriones de las emisoras en vivo que el usuario eligió en esta
+    /// sesión o guardó en favoritas. Solo crece por una acción suya.
+    emisoras: RwLock<BTreeSet<String>>,
 }
 
 impl Red {
@@ -138,7 +152,29 @@ impl Red {
         Self {
             politica: RwLock::new(politica),
             agente,
+            emisoras: RwLock::new(BTreeSet::new()),
         }
+    }
+
+    /// Admite el anfitrión de una emisora en vivo que el usuario acaba de elegir.
+    /// Solo `http` y `https`, sin credenciales en la URL.
+    ///
+    /// # Errors
+    ///
+    /// [`NsError::InvalidInput`] si la URL no es de una emisora válida.
+    pub fn admitir_emisora(&self, url: &str) -> NsResult<()> {
+        let anfitrion = anfitrion_de_flujo(url).ok_or(NsError::InvalidInput)?;
+        if let Ok(mut e) = self.emisoras.write() {
+            e.insert(anfitrion.to_ascii_lowercase());
+        }
+        Ok(())
+    }
+
+    fn emisora_admitida(&self, anfitrion: &str) -> bool {
+        self.emisoras
+            .read()
+            .map(|e| e.contains(&anfitrion.to_ascii_lowercase()))
+            .unwrap_or(false)
     }
 
     pub fn politica(&self) -> PoliticaDeRed {
@@ -159,6 +195,14 @@ impl Red {
     /// [`NsError::PathNotAllowed`] si el anfitrión no es de ese servicio.
     pub fn autorizar(&self, servicio: Servicio, url: &str) -> NsResult<()> {
         self.politica().comprobar(servicio)?;
+        if servicio == Servicio::RadioEnVivo {
+            let anfitrion = anfitrion_de_flujo(url).ok_or(NsError::PathNotAllowed)?;
+            if !self.emisora_admitida(anfitrion) {
+                tracing::warn!("se rechazó una emisora que el usuario no eligió");
+                return Err(NsError::PathNotAllowed);
+            }
+            return Ok(());
+        }
         let anfitrion = anfitrion_de(url).ok_or(NsError::PathNotAllowed)?;
         if !servicio.admite(anfitrion) {
             tracing::warn!(
@@ -341,6 +385,120 @@ impl Red {
         }
         Ok(())
     }
+}
+
+// --- Emisoras en vivo ------------------------------------------------------
+
+/// Una emisora en vivo abierta: el audio por bloques, sin fin.
+pub struct FlujoRed {
+    pub lector: Box<dyn std::io::Read + Send + Sync>,
+    /// Cada cuántos bytes de audio viene un bloque de metadatos ICY.
+    pub icy_metaint: Option<usize>,
+    /// El `Content-Type`, para orientar al decodificador.
+    pub tipo: Option<String>,
+}
+
+/// Redirecciones que se siguen a mano, comprobando cada salto.
+const MAX_SALTOS: usize = 5;
+
+/// Envoltorio que hace `Sync` a un lector que solo usa un hilo: Symphonia
+/// exige `Send + Sync` a su fuente aunque la lea un único hilo.
+struct LectorUnico<R>(std::sync::Mutex<R>);
+
+impl<R: std::io::Read> std::io::Read for LectorUnico<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.0
+            .get_mut()
+            .map_err(|_| std::io::Error::other("lector envenenado"))?
+            .read(buf)
+    }
+}
+
+impl Red {
+    /// Abre el audio de una emisora en vivo. Las redirecciones se siguen aquí, una
+    /// a una: el anfitrión al que salta una emisora elegida pasa a estar admitido
+    /// (es la misma emisora), pero nunca fuera de `http`/`https`.
+    ///
+    /// # Errors
+    ///
+    /// Los de [`Red::autorizar`], y [`NsError::NetworkFailure`] si no responde,
+    /// no es audio o salta demasiadas veces.
+    pub fn abrir_flujo(&self, url: &str) -> NsResult<FlujoRed> {
+        let mut actual = url.to_owned();
+        for _ in 0..=MAX_SALTOS {
+            self.autorizar(Servicio::RadioEnVivo, &actual)?;
+            let respuesta = self
+                .agente
+                .get(&actual)
+                .config()
+                .timeout_global(None)
+                .timeout_recv_response(Some(Duration::from_secs(15)))
+                .max_redirects(0)
+                .build()
+                .header("Icy-MetaData", "1")
+                .call()
+                .map_err(|e| {
+                    tracing::debug!(error = %e, "la emisora no respondió");
+                    NsError::NetworkFailure
+                })?;
+            let estado = respuesta.status().as_u16();
+            if (300..400).contains(&estado) {
+                let destino = respuesta
+                    .headers()
+                    .get("location")
+                    .and_then(|v| v.to_str().ok())
+                    .ok_or(NsError::NetworkFailure)?
+                    .to_owned();
+                let destino = if destino.starts_with('/') {
+                    let base = anfitrion_y_esquema(&actual).ok_or(NsError::NetworkFailure)?;
+                    format!("{base}{destino}")
+                } else {
+                    destino
+                };
+                self.admitir_emisora(&destino)
+                    .map_err(|_| NsError::NetworkFailure)?;
+                actual = destino;
+                continue;
+            }
+            if !(200..300).contains(&estado) {
+                tracing::debug!(estado, "la emisora respondió con un error");
+                return Err(NsError::NetworkFailure);
+            }
+            let cabecera = |n: &str| {
+                respuesta
+                    .headers()
+                    .get(n)
+                    .and_then(|v| v.to_str().ok())
+                    .map(str::to_owned)
+            };
+            let icy_metaint = cabecera("icy-metaint")
+                .and_then(|v| v.trim().parse::<usize>().ok())
+                .filter(|n| *n > 0 && *n <= 1 << 20);
+            let tipo = cabecera("content-type");
+            if tipo.as_deref().is_some_and(|t| {
+                let t = t.to_ascii_lowercase();
+                t.starts_with("text/html") || t.starts_with("application/json")
+            }) {
+                // Una página web o una lista: no es audio.
+                return Err(NsError::FormatUnsupported);
+            }
+            let lector = respuesta.into_body().into_reader();
+            return Ok(FlujoRed {
+                lector: Box::new(LectorUnico(std::sync::Mutex::new(lector))),
+                icy_metaint,
+                tipo,
+            });
+        }
+        Err(NsError::NetworkFailure)
+    }
+}
+
+fn anfitrion_y_esquema(url: &str) -> Option<&str> {
+    let inicio = url.find("://")? + 3;
+    let fin = url[inicio..]
+        .find(['/', '?', '#'])
+        .map_or(url.len(), |i| inicio + i);
+    Some(&url[..fin])
 }
 
 // --- Actualizaciones de la aplicación -----------------------------------
@@ -603,6 +761,22 @@ pub async fn instalar_actualizacion<R: tauri::Runtime>(
 
 /// El anfitrión de una URL `https://`. Las demás no se admiten: nada sale en
 /// claro.
+/// El anfitrión de la URL de una emisora en vivo. A diferencia de los demás
+/// servicios admite `http`: la mayoría de las emisoras emiten sin TLS y lo que
+/// viaja es audio público, nunca datos del usuario (docs/architecture/network.md).
+fn anfitrion_de_flujo(url: &str) -> Option<&str> {
+    let resto = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))?;
+    let fin = resto.find(['/', '?', '#']).unwrap_or(resto.len());
+    let autoridad = &resto[..fin];
+    if autoridad.contains('@') || autoridad.starts_with('[') {
+        return None;
+    }
+    let anfitrion = autoridad.split(':').next()?;
+    (!anfitrion.is_empty() && !anfitrion.contains(char::is_whitespace)).then_some(anfitrion)
+}
+
 fn anfitrion_de(url: &str) -> Option<&str> {
     let resto = url.strip_prefix("https://")?;
     let fin = resto.find(['/', '?', '#']).unwrap_or(resto.len());
@@ -718,7 +892,11 @@ mod tests {
 
     #[test]
     fn todos_los_servicios_tienen_anfitriones() {
-        for servicio in Servicio::TODOS {
+        // La radio en vivo no tiene anfitriones fijos: admite cada emisora aparte.
+        for servicio in Servicio::TODOS
+            .into_iter()
+            .filter(|s| *s != Servicio::RadioEnVivo)
+        {
             assert!(!servicio.anfitriones().is_empty(), "{servicio:?}");
         }
     }

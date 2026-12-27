@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use crate::catalogo::completar_datos::completar_datos;
 use crate::catalogo::importacion::Importador;
+use crate::catalogo::{creditos, musicbrainz};
 use crate::db::{self, BaseDeDatos};
 use crate::error::{NsError, NsResult};
 use crate::net::Red;
@@ -25,6 +26,25 @@ const ENTRE_PISTAS: Duration = Duration::from_secs(2);
 /// Sin nada que hacer, o con la red apagada, se vuelve a mirar al rato.
 const DESCANSO: Duration = Duration::from_secs(6 * 3600);
 const POR_TANDA: i64 = 200;
+/// Con créditos por buscar se vuelve antes: una importación acaba de terminar.
+const PAUSA: Duration = Duration::from_secs(600);
+
+/// Busca los créditos que faltan, una petición por canción. Devuelve cuántas
+/// canciones ganaron alguno; un fallo de la red corta la tanda.
+fn creditos_que_faltan(db: &BaseDeDatos, red: &Red) -> usize {
+    let fuente = musicbrainz::EnLaRed::new(red);
+    let mut hechas = 0;
+    for id in creditos::pendientes(db, POR_TANDA).unwrap_or_default() {
+        if !red.politica().general {
+            break;
+        }
+        match creditos::buscar(db, &fuente, id) {
+            Ok(si) => hechas += usize::from(si),
+            Err(_) => break,
+        }
+    }
+    hechas
+}
 
 /// Las pistas a las que les falta algo y que no se intentaron en el último mes.
 ///
@@ -93,12 +113,23 @@ pub fn arrancar(
                     std::thread::sleep(DESCANSO);
                     continue;
                 }
+                let mut anadidos = creditos_que_faltan(&db, &red);
                 let ids = pendientes(&db, POR_TANDA).unwrap_or_default();
                 if ids.is_empty() {
-                    std::thread::sleep(DESCANSO);
+                    if anadidos > 0 {
+                        avisar();
+                    }
+                    // Lo recién importado no espera a la vuelta larga.
+                    let vueltas = DESCANSO.as_secs() / PAUSA.as_secs();
+                    for _ in 0..vueltas {
+                        std::thread::sleep(if anadidos > 0 { ENTRE_PISTAS } else { PAUSA });
+                        if creditos::pendientes(&db, 1).is_ok_and(|p| !p.is_empty()) {
+                            break;
+                        }
+                        anadidos = 0;
+                    }
                     continue;
                 }
-                let mut anadidos = 0usize;
                 for id in ids {
                     // Si se apaga la red a mitad, la tanda para sin apuntar lo que
                     // no se llegó a intentar.
@@ -106,7 +137,7 @@ pub fn arrancar(
                         break;
                     }
                     let hecho = importador.con_entorno(|e| completar_datos(e, id));
-                    if hecho.is_ok_and(|d| d.identificada || d.portada || d.letra) {
+                    if hecho.is_ok_and(|d| d.identificada || d.portada || d.letra || d.creditos) {
                         anadidos += 1;
                     }
                     let _ = apuntar(&db, id);

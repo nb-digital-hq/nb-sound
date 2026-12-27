@@ -30,6 +30,8 @@ pub struct DatosCompletados {
     pub identificada: bool,
     pub portada: bool,
     pub letra: bool,
+    /// Quién la canta, la escribió, la produjo…
+    pub creditos: bool,
 }
 
 /// Lo que ya tiene: portada (suya o de su álbum) y letra.
@@ -113,11 +115,17 @@ pub fn completar_datos(e: &Entorno<'_>, pista: i64) -> NsResult<DatosCompletados
         &cruda,
         tecnico.duracion_seg,
     );
+    let sin_creditos = !super::creditos::leer(e.db, pista)?.buscados;
+    let creditos = con_red
+        && (sin_creditos || identificada)
+        && super::creditos::buscar(e.db, &super::musicbrainz::EnLaRed::new(e.red), pista)
+            .unwrap_or(false);
     let despues = tiene(e, pista)?;
     Ok(DatosCompletados {
         identificada,
         portada: !antes.0 && despues.0,
         letra: !antes.1 && despues.1,
+        creditos,
     })
 }
 
@@ -213,7 +221,8 @@ mod tests {
             DatosCompletados {
                 identificada: false,
                 portada: false,
-                letra: true
+                letra: true,
+                creditos: false
             }
         );
         let (cuantas, misma): (i64, i64) = db

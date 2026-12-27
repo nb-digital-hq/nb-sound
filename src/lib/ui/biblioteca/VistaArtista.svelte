@@ -4,6 +4,7 @@
   canciones van en la ventana virtual, porque un artista puede tener cientos.
 -->
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { cambios } from '#lib/core/cambios.svelte.ts';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -20,6 +21,7 @@
   } from '#lib/core/ipc/index.ts';
   import { recordado, type PaginaAlbumes, type PaginaPistas } from '#lib/core/ipc/index.ts';
   import { reproductor } from '#lib/core/reproductor.svelte.ts';
+  import { textosAparte } from '#lib/i18n/aparte.ts';
   import { textos } from '#lib/i18n/index.ts';
   import FilaPista from '#lib/ui/biblioteca/FilaPista.svelte';
   import AccionesColeccion from '#lib/ui/AccionesColeccion.svelte';
@@ -29,6 +31,7 @@
   import { TAM_BLOQUE } from '#lib/ui/lista/ventana.ts';
 
   const t = textos.biblioteca;
+  const ta = textosAparte.artista;
   const id = $derived(Number(page.url.searchParams.get('id')));
 
   let artista = $state<ArtistaResumen | null | undefined>(undefined);
@@ -58,7 +61,8 @@
       return;
     }
     // Lo de la última visita, al instante; lo nuevo lo sustituye al llegar.
-    if (artista?.id !== id) {
+    // Sin seguirlo: este efecto lo escribe, y con cada respuesta volvería a pedirlo todo.
+    if (untrack(() => artista?.id) !== id) {
       todasLasPopulares = false;
       artista = recordado<ArtistaResumen | null>('biblioteca_artista', { id });
       albumes =
@@ -149,26 +153,45 @@
           {/if}
         </div>
         <div class="datos">
-          <span class="tipo">{t.artista.tipo}</span>
+          <span class="tipo">{ta.tipo}</span>
           <h1>{artista.nombre}</h1>
-          <span class="sub">{t.artista.resumen(artista.numAlbumes, artista.numPistas)}</span>
+          <span class="sub">{ta.resumen(artista.numAlbumes, artista.numPistas)}</span>
         </div>
       </div>
     {/if}
   </header>
 
   {#if artista === null}
-    <p class="vacio">{t.artista.noEncontrado}</p>
+    <p class="vacio">{ta.noEncontrado}</p>
   {:else if artista}
     <AccionesColeccion
       vacia={total === 0}
       onreproducir={() => reproducirLista(consulta, 0)}
       onaleatorio={aleatorio}
+      acciones={[
+        {
+          texto: textos.biblioteca.verEnConcierto,
+          icono: 'escenario',
+          accion: () => goto(`/concierto?artistas=${artista!.id}`),
+          // El mínimo de un concierto (`concierto::cartel::artistas`).
+          deshabilitada: total < 3
+        },
+        {
+          texto: textos.biblioteca.convertirEnEmisora,
+          icono: 'radio',
+          accion: () =>
+            import('#lib/ui/radio/convertir.ts').then((m) =>
+              m.convertirEnEmisora('artista', artista!.id)
+            ),
+          // El mínimo de una emisora (MINIMO_EMISORA en radio/convertir.ts).
+          deshabilitada: total < 20
+        }
+      ]}
     />
 
     {#if populares.length > 0}
       <section class="seccion" aria-labelledby="t-populares">
-        <h2 id="t-populares">{t.artista.populares}</h2>
+        <h2 id="t-populares">{ta.populares}</h2>
         <ul class="populares">
           {#each todasLasPopulares ? populares : populares.slice(0, 5) as p, i (p.id)}
             <li>
@@ -189,20 +212,20 @@
             class="mas"
             onclick={() => (todasLasPopulares = !todasLasPopulares)}
           >
-            {todasLasPopulares ? t.artista.mostrarMenos : t.artista.mostrarMas}
+            {todasLasPopulares ? ta.mostrarMenos : ta.mostrarMas}
           </button>
         {/if}
       </section>
     {/if}
 
-    {@render rejilla(discos, t.artista.albumes, 't-albumes-artista')}
-    {@render rejilla(sencillos, t.artista.sencillos, 't-sencillos-artista')}
+    {@render rejilla(discos, ta.albumes, 't-albumes-artista')}
+    {@render rejilla(sencillos, ta.sencillos, 't-sencillos-artista')}
 
-    <h2>{t.artista.canciones}</h2>
+    <h2>{ta.canciones}</h2>
     {#if total > 0}
       <div class="lista">
         {#key id}
-          <ListaVirtual {total} altoFila={56} {cargarBloque} etiqueta={t.artista.canciones}>
+          <ListaVirtual {total} altoFila={56} {cargarBloque} etiqueta={ta.canciones}>
             {#snippet fila(p: PistaResumen, i: number, rapido: boolean)}
               <FilaPista
                 contexto="artista"

@@ -116,7 +116,8 @@ impl<B: kira::backend::Backend> Servicio<B> {
                 true
             }
             Orden::Siguiente | Orden::Anterior | Orden::Buscar(_) | Orden::Karaoke(_) => true,
-            Orden::Fragmento { .. } | Orden::Volumen(_) | Orden::Ecualizador(_) => false,
+            Orden::Fragmento { .. } => false,
+            o if o.no_deja_el_modo() => false,
             _ => {
                 self.cortar_fragmento();
                 false
@@ -152,19 +153,29 @@ impl<B: kira::backend::Backend> Servicio<B> {
     }
 
     /// La cola del usuario vuelve en pausa donde estaba: cargada pero callada, para
-    /// que "reanudar" siga desde ahí. Detenida, empezará de cero por su cuenta.
+    /// que "reanudar" siga desde ahí. Detenida (recién abierta la app), vuelve como
+    /// al restaurarla: la canción a la vista con su duración y su segundo, sin
+    /// cargarla en el motor; al reanudar la cola sigue desde ese segundo.
     pub(super) fn devolver_cola(&mut self, cola_seg: f64) {
         self.actual = None;
         self.prevista = None;
         if self.cola.estado() == Estado::Reproduciendo {
             let _ = self.cola.pausar_reanudar();
         }
-        if self.cola.estado() == Estado::Pausado {
-            if let Some((pista, sonando)) = self.cola.activa().and_then(|f| self.resolver(f)) {
-                self.motor.pausar();
-                self.motor.preparar(pista, cola_seg);
-                self.actual = Some(sonando);
+        match self.cola.estado() {
+            Estado::Pausado => {
+                if let Some((pista, sonando)) = self.cola.activa().and_then(|f| self.resolver(f)) {
+                    self.motor.pausar();
+                    self.motor.preparar(pista, cola_seg);
+                    self.actual = Some(sonando);
+                }
             }
+            Estado::Detenido => {
+                if let Some((_, sonando)) = self.cola.activa().and_then(|f| self.resolver(f)) {
+                    self.actual = Some(sonando);
+                }
+            }
+            _ => {}
         }
         self.cola_seg_restaurada = cola_seg;
     }

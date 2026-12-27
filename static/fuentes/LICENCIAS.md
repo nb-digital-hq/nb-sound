@@ -21,15 +21,17 @@ diseño usa. Las fuentes **no se han modificado**.
 | IBM Plex Sans | Interfaz, a elección | <https://github.com/IBM/plex> |
 | Atkinson Hyperlegible | Interfaz, a elección | <https://www.brailleinstitute.org/freefont> |
 | Source Sans 3 | Interfaz, a elección | <https://github.com/adobe-fonts/source-sans> |
+| Bravura | Partituras del Modo músico | <https://github.com/steinbergmedia/bravura> |
 
 Los archivos de Inter, Fira Sans, Atkinson Hyperlegible y Source Sans 3 se tomaron de los paquetes de Fontsource,
-que redistribuyen las fuentes originales sin cambios.
+que redistribuyen las fuentes originales sin cambios. El de Bravura es el que trae VexFlow, entero y sin cambios.
 
 Avisos de copyright:
 
 * Inter: Copyright © 2016 The Inter Project Authors (<https://github.com/rsms/inter>).
 * Fira Sans: Copyright © 2012-2018 The Mozilla Foundation, Telefonica S.A., and Carrois Corporate GbR.
 * Atkinson Hyperlegible: Copyright © 2020 Braille Institute of America, Inc.
+* Bravura: Copyright © 2015-2021 Steinberg Media Technologies GmbH (<http://www.steinberg.net/>), with Reserved Font Name "Bravura".
 * Source Sans 3: Copyright © 2010-2020 Adobe (<http://www.adobe.com/>), with Reserved Font Name "Source".
 
 Todas se distribuyen bajo la misma licencia, cuyo texto completo va abajo junto al aviso de IBM Plex Sans.

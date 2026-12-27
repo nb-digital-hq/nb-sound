@@ -14,6 +14,8 @@ export const ICONOS = {
   almacenamiento:
     '<ellipse cx="12" cy="6.25" rx="7.5" ry="2.75"/><path d="M4.5 6.25v11.5c0 1.52 3.36 2.75 7.5 2.75s7.5-1.23 7.5-2.75V6.25"/><path d="M4.5 12c0 1.52 3.36 2.75 7.5 2.75s7.5-1.23 7.5-2.75"/>',
   anclar: '<path d="M9 3.5h6l-1 5.5 3.5 3.25V13.5h-11v-1.25L10 9z"/><path d="M12 13.5v7"/>',
+  aplauso:
+    '<path d="M7 11V6a2 2 0 0 1 4 0v4"/><path d="M11 9V4a2 2 0 0 1 4 0v6"/><path d="M15 9a2 2 0 0 1 4 0v5a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-3l-2.5-4a2 2 0 0 1 3.4-2L9 14"/>',
   anterior: '<path d="M6 5v14"/><path d="M18.5 5.5 9 12l9.5 6.5z"/>',
   apariencia: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/>',
   arriba: '<path d="m5.5 15.25 6.5-6.5 6.5 6.5"/>',
@@ -37,6 +39,8 @@ export const ICONOS = {
   copiar:
     '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/>',
   correcto: '<circle cx="12" cy="12" r="8.5"/><path d="m8 12.25 2.75 2.75L16 9.5"/>',
+  cortar:
+    '<circle cx="6" cy="6.5" r="2.75"/><circle cx="6" cy="17.5" r="2.75"/><path d="M8.4 7.9 20.5 16.5M8.4 16.1 20.5 7.5"/>',
   cuadricula:
     '<rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.5"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="1.5"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="1.5"/><rect x="13" y="13" width="7.5" height="7.5" rx="1.5"/>',
   cuadriculaGrande:
@@ -46,6 +50,7 @@ export const ICONOS = {
   derecha: '<path d="m8.75 5.5 6.5 6.5-6.5 6.5"/>',
   descargar:
     '<path d="M12 3.5v12"/><path d="m6.75 10.25 5.25 5.25 5.25-5.25"/><path d="M4.5 20.5h15"/>',
+  deshacer: '<path d="M8.5 4.5 3.5 9.5l5 5"/><path d="M3.5 9.5h11a5.5 5.5 0 0 1 0 11H10"/>',
   dj: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 12h.01"/><path d="M17.5 6.5 14.25 9.75"/>',
   duplicado:
     '<rect x="3.5" y="3.5" width="12" height="12" rx="2"/><path d="M8.5 20.5h10a2 2 0 0 0 2-2v-10"/>',
@@ -55,6 +60,8 @@ export const ICONOS = {
   enlace:
     '<path d="M10 14.25a4.5 4.5 0 0 0 6.4 0l2.9-2.9a4.5 4.5 0 0 0-6.4-6.4L11.4 6.45"/><path d="M14 9.75a4.5 4.5 0 0 0-6.4 0l-2.9 2.9a4.5 4.5 0 0 0 6.4 6.4l1.5-1.5"/>',
   error: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.25M12 16h.01"/>',
+  escenario:
+    '<path d="M3.5 4h17M5 4v12.5M19 4v12.5M3.5 16.5h17v3.5h-17z"/><path d="M5 12.5c3.5-1 5-4 5-8.5M19 12.5c-3.5-1-5-4-5-8.5"/>',
   escudo:
     '<path d="M12 3.25 19.25 6v5.5c0 4.4-3 7.9-7.25 9.25-4.25-1.35-7.25-4.85-7.25-9.25V6z"/><path d="m9 12 2.25 2.25L15.25 10"/>',
   expandir:
@@ -63,6 +70,8 @@ export const ICONOS = {
     '<path d="M12 14V3.5M8 7.25l4-3.75 4 3.75"/><path d="M3.5 16.5v2.5a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5v-2.5"/>',
   favorito:
     '<path d="M12 19.5S3.5 14.6 3.5 8.9A4.4 4.4 0 0 1 12 7.1a4.4 4.4 0 0 1 8.5 1.8c0 5.7-8.5 10.6-8.5 10.6Z"/>',
+  fuego:
+    '<path d="M12 21.5a7 7 0 0 0 7-7c0-4-3-6-4-9-2 2-2 4-2 5-1-1-2-3-2-5-3 3-6 6-6 9a7 7 0 0 0 7 7Z"/>',
   filtrar: '<path d="M3.5 4.5h17l-6.75 8v6.25l-3.5-2.25V12.5z"/>',
   importar:
     '<path d="M12 3.5v10.5M8 10.25l4 4 4-4"/><path d="M3.5 16.5v2.5a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5v-2.5"/>',
@@ -74,6 +83,7 @@ export const ICONOS = {
   lista:
     '<path d="M8.5 6.5h12M8.5 12h12M8.5 17.5h12"/><path d="M3.5 6.5h1.25M3.5 12h1.25M3.5 17.5h1.25"/>',
   mas: '<path d="M12 3.5v17M3.5 12h17"/>',
+  menos: '<path d="M3.5 12h17"/>',
   masHorizontal:
     '<circle cx="12" cy="12" r="1.5"/><circle cx="5" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
   menu: '<path d="M3.5 7h17M3.5 12h17M3.5 17h17"/>',
@@ -85,27 +95,39 @@ export const ICONOS = {
   ordenar:
     '<path d="M6.5 3.5v17M3.5 17.5 6.5 20.5l3-3"/><path d="M13 6.5h7.5M13 12h5.5M13 17.5h3.5"/>',
   pantallaCompleta: '<path d="M3.5 8.5v-5h5M20.5 8.5v-5h-5M3.5 15.5v5h5M20.5 15.5v5h-5"/>',
+  partitura:
+    '<path d="M3.5 5h17M3.5 9.5h6M14.5 9.5h6M3.5 14h4M16.5 14h4"/><path d="M12 17V6.5l5 1.5"/><ellipse cx="9.75" cy="17.25" rx="2.25" ry="1.75"/>',
   pausa: '<path d="M9 4.5v15M15 4.5v15"/>',
+  perilla:
+    '<circle cx="12" cy="13" r="7"/><path d="M12 13V8.5"/><path d="M12 3v1M4.2 6.2l.7.7M19.8 6.2l-.7.7"/>',
   playlists:
     '<path d="M3.5 6h11M3.5 10.5h11M3.5 15h6.5"/><circle cx="16.5" cy="17" r="2.25"/><path d="M18.75 17V7.5l2 .75"/>',
   porRevisar: '<path d="M4.5 4.5h15v11h-5l-2.5 3-2.5-3h-5z"/><path d="M12 7.75v3.5M12 13.25h.01"/>',
   privacidad:
     '<path d="M12 3.5 5 6.25v6.15c0 4.2 2.9 7.35 7 8.6 4.1-1.25 7-4.4 7-8.6V6.25z"/><path d="m9.25 12.25 2 2 3.5-3.75"/>',
   red: '<path d="M12 18.75h.01"/><path d="M8.5 15.5a5 5 0 0 1 7 0"/><path d="M5.25 11.75a10 10 0 0 1 13.5 0"/>',
+  rehacer: '<path d="m15.5 4.5 5 5-5 5"/><path d="M20.5 9.5h-11a5.5 5.5 0 0 0 0 11H14"/>',
   reintentar: '<path d="M20.5 12a8.5 8.5 0 1 1-2.9-6.4"/><path d="M20.5 3.5v5.25h-5.25"/>',
+  radio:
+    '<rect x="3" y="8" width="18" height="12" rx="2"/><circle cx="15.5" cy="14" r="2.5"/><path d="M7 12h4"/><path d="M7 16h4"/><path d="m7 8 9-5"/>',
   reloj: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   repetir:
     '<path d="M4.5 11V9a2 2 0 0 1 2-2h13"/><path d="m17 4.5 2.5 2.5L17 9.5"/><path d="M19.5 13v2a2 2 0 0 1-2 2h-13"/><path d="m7 19.5-2.5-2.5L7 14.5"/>',
   repetirUna:
     '<path d="M4.5 11V9a2 2 0 0 1 2-2h13"/><path d="m17 4.5 2.5 2.5L17 9.5"/><path d="M19.5 13v2a2 2 0 0 1-2 2h-13"/><path d="m7 19.5-2.5-2.5L7 14.5"/><path d="M11.25 10.75 12.5 10v4"/>',
   reproducir: '<path d="M7.5 4.75 19.5 12l-12 7.25z"/>',
+  risa: '<circle cx="12" cy="12" r="8.5"/><path d="M8 13.5a4 4 0 0 0 8 0Z"/><path d="M9 9.5h.01M15 9.5h.01"/>',
   salirPantallaCompleta: '<path d="M8.5 3.5v5h-5M15.5 3.5v5h5M8.5 20.5v-5h-5M15.5 20.5v-5h5"/>',
   siguiente: '<path d="M18 5v14"/><path d="M5.5 5.5 15 12l-9.5 6.5z"/>',
   silencio: '<path d="M3.5 9.5h3.5L12 5v14l-5-4.5H3.5z"/><path d="m15.5 9.5 5 5M20.5 9.5l-5 5"/>',
   teclado:
     '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M7 9h.01M12 9h.01M17 9h.01M7 12h.01M12 12h.01M17 12h.01M8 15h8"/>',
+  traducir:
+    '<path d="M3.5 5.5h9M8 3.5v2"/><path d="M10.5 5.5c-.75 3.75-3.25 6.5-6.5 8"/><path d="M5.5 8.5c1 2 2.75 3.75 5 4.75"/><path d="m12 20.5 4-9.5 4 9.5"/><path d="M13.5 17.25h5"/>',
   telefono: '<rect x="6.5" y="2.5" width="11" height="19" rx="2"/><path d="M11 18.5h2"/>',
   tuMusica: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20.5a7 7 0 0 1 14 0"/>',
+  voces:
+    '<circle cx="8.5" cy="8" r="3"/><path d="M2.75 19.5a5.75 5.75 0 0 1 11.5 0"/><path d="M15.5 5.75a3.5 3.5 0 0 1 0 4.5M18.25 3.5a7 7 0 0 1 0 9"/>',
   volumen:
     '<path d="M3.5 9.5h3.5L12 5v14l-5-4.5H3.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'
 } as const;

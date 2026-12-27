@@ -284,6 +284,25 @@ pub fn para_comparacion(texto: &str) -> String {
     limpiar_espacios(&PUNTUACION.replace_all(&t, " "))
 }
 
+/// Si el nombre dice que no se sabe quién es, o que son varios: no hay a quién buscar.
+/// La migración V25 lleva la misma lista.
+#[must_use]
+pub fn sin_artista(nombre: &str) -> bool {
+    matches!(
+        para_comparacion(nombre).as_str(),
+        "" | "desconocido"
+            | "artista desconocido"
+            | "unknown"
+            | "unknown artist"
+            | "desconhecido"
+            | "artista desconhecido"
+            | "varios"
+            | "varios artistas"
+            | "various"
+            | "various artists"
+    )
+}
+
 /// Comillas y guiones tipográficos a su forma ASCII.
 fn prenormalizar(texto: &str) -> String {
     let mut s = String::with_capacity(texto.len());

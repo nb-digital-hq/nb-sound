@@ -7,17 +7,17 @@ documento discrepan hay un defecto que se corrige en uno de los dos.
 
 ## Cómo está organizada
 
-| Sección | Pregunta que responde | Audiencia |
-|---|---|---|
-| [user](user/README.md) | ¿Cómo se usa la aplicación? | Personas que escuchan su música |
-| [institution](institution/README.md) | ¿Qué relación tiene NB Sound con la oferta institucional? | Dirección, TI, áreas legales |
-| [architecture](architecture/README.md) | ¿Cómo está construido el sistema y qué contratos rigen? | Ingeniería |
-| [adr](adr/README.md) | ¿Qué se decidió y por qué? | Ingeniería |
-| [developer](developer/README.md) | ¿Cómo se trabaja en el código, se prueba y se empaqueta? | Contribuidores |
-| [audit](audit/README.md) | ¿Qué garantías de privacidad, seguridad y rendimiento se pueden comprobar? | Auditores, ingeniería |
-| [design](design/README.md) | ¿Cómo se ve, se siente y se usa la interfaz? | Diseño, producto, ingeniería |
-| [legal](legal/README.md) | ¿Bajo qué condiciones se usa, se contribuye y se distribuye? | Todos |
-| [assets](assets/branding/README.md) | Recursos gráficos, capturas y video de la documentación | Todos |
+| Sección                                | Pregunta que responde                                                      | Audiencia                       |
+| -------------------------------------- | -------------------------------------------------------------------------- | ------------------------------- |
+| [user](user/README.md)                 | ¿Cómo se usa la aplicación?                                                | Personas que escuchan su música |
+| [institution](institution/README.md)   | ¿Qué relación tiene NB Sound con la oferta institucional?                  | Dirección, TI, áreas legales    |
+| [architecture](architecture/README.md) | ¿Cómo está construido el sistema y qué contratos rigen?                    | Ingeniería                      |
+| [adr](adr/README.md)                   | ¿Qué se decidió y por qué?                                                 | Ingeniería                      |
+| [developer](developer/README.md)       | ¿Cómo se trabaja en el código, se prueba y se empaqueta?                   | Contribuidores                  |
+| [audit](audit/README.md)               | ¿Qué garantías de privacidad, seguridad y rendimiento se pueden comprobar? | Auditores, ingeniería           |
+| [design](design/README.md)             | ¿Cómo se ve, se siente y se usa la interfaz?                               | Diseño, producto, ingeniería    |
+| [legal](legal/README.md)               | ¿Bajo qué condiciones se usa, se contribuye y se distribuye?               | Todos                           |
+| [assets](assets/branding/README.md)    | Recursos gráficos, capturas y video de la documentación                    | Todos                           |
 
 ## Documentos de entrada recomendados
 
@@ -32,11 +32,11 @@ documento discrepan hay un defecto que se corrige en uno de los dos.
 
 Todo documento declara su estado en sus primeras líneas, para distinguir lo implementado de lo que no lo está.
 
-| Etiqueta | Significado |
-|---|---|
+| Etiqueta         | Significado                                                         |
+| ---------------- | ------------------------------------------------------------------- |
 | **Implementado** | El código refleja lo descrito y puede verificarse en el repositorio |
-| **Aceptado** | Una decisión (ADR) vigente; el código la cumple |
-| **Aplicable** | Norma o guía vigente |
+| **Aceptado**     | Una decisión (ADR) vigente; el código la cumple                     |
+| **Aplicable**    | Norma o guía vigente                                                |
 
 ## Principios de esta documentación
 

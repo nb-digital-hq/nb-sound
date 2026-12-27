@@ -115,6 +115,37 @@ pub fn de_pista(db: &BaseDeDatos, pista: i64) -> NsResult<Option<LetraPreparada>
     leer(&conn, pista)
 }
 
+/// La letra que se puede seguir de una pista: la preparada en el equipo o, si aún no
+/// la hay, la del proveedor por líneas.
+///
+/// # Errors
+///
+/// [`NsError::StorageFailure`] si la consulta falla.
+pub fn seguible(db: &BaseDeDatos, pista: i64) -> NsResult<Option<LetraPreparada>> {
+    let conn = db.conexion()?;
+    if let Some(l) = leer(&conn, pista)?.filter(|l| !l.lineas.is_empty()) {
+        return Ok(Some(l));
+    }
+    let dur = duracion_ms(&conn, pista)?.and_then(|d| u32::try_from(d).ok());
+    drop(conn);
+    let lrc = crate::letras::de_pista(db, pista)?.sincronizada;
+    let Some(ultima) = lrc.last() else {
+        return Ok(None);
+    };
+    let mut lineas = modelo::desde_lrc(&lrc, dur.unwrap_or(ultima.ms));
+    lineas.truncate(modelo::MAX_LINEAS);
+    Ok(Some(LetraPreparada {
+        granularidad: Granularidad::Linea,
+        lineas,
+        texto_origen: OrigenTexto::Proveedor,
+        tiempos_origen: OrigenTiempos::Proveedor,
+        modelo: None,
+        confianza: None,
+        corregida: false,
+        idioma: None,
+    }))
+}
+
 /// Guarda lo preparado. Si lo que había está corregido por la persona, no se
 /// toca salvo con `sobre_corregida` (una regeneración que pidió explícitamente).
 /// Devuelve si se guardó.
@@ -391,6 +422,31 @@ mod tests {
             confianza: Some(0.8),
             idioma: Some("es".into()),
         }
+    }
+
+    #[test]
+    fn sin_letra_preparada_se_sigue_la_del_proveedor() {
+        let db = base();
+        assert_eq!(seguible(&db, 1).unwrap(), None);
+        db.conexion()
+            .unwrap()
+            .execute(
+                "INSERT INTO letras (pista_id, sincronizadas) VALUES (1, ?1)",
+                ["[00:04.00]uno dos\n[00:10.00]tres"],
+            )
+            .unwrap();
+        let l = seguible(&db, 1).unwrap().unwrap();
+        assert_eq!(l.granularidad, Granularidad::Linea);
+        assert_eq!(l.lineas.len(), 2);
+        assert_eq!(l.lineas[0].inicio_ms, Some(4_000));
+        assert_eq!(l.lineas[0].fin_ms, Some(10_000));
+        assert_eq!(l.lineas[1].fin_ms, Some(60_000));
+        // La preparada en el equipo manda en cuanto existe.
+        guardar(&db, 1, nueva(vec![linea(&[("hola", 500)])]), false).unwrap();
+        assert_eq!(
+            seguible(&db, 1).unwrap().unwrap().lineas[0].palabras[0].texto,
+            "hola"
+        );
     }
 
     #[test]

@@ -32,7 +32,7 @@
   import { textosAparte } from '#lib/i18n/aparte.ts';
   import Icon from '#lib/ui/Icon.svelte';
 
-  const t = textos.tuMusica;
+  const t = textosAparte.tuMusica;
   const tr = textosAparte.resumenEscucha;
   let datos = $state<Perfil | null>(recordado<Perfil>('perfil') ?? null);
   let periodoActivo = $state<string>(estadoTuMusica.periodo);

@@ -34,6 +34,8 @@ export const SERVICIOS_EN_LINEA = [
   'deezer',
   'wikipedia',
   'theAudioDb',
+  'radioBrowser',
+  'radioEnVivo',
   'actualizaciones'
 ] as const satisfies readonly Servicio[];
 

@@ -214,6 +214,24 @@ Regenerate: \`node scripts/generate-notices.mjs\`
 | IBM Plex Sans | 6.x | OFL-1.1 | https://github.com/IBM/plex | Optional typeface |
 | Atkinson Hyperlegible | 1.x | OFL-1.1 | https://github.com/googlefonts/atkinson-hyperlegible | Optional typeface |
 | Source Sans 3 | 3.x | OFL-1.1 | https://github.com/adobe-fonts/source-sans | Optional typeface |
+| Bravura (Steinberg), as embedded in VexFlow | 1.x | OFL-1.1 | https://github.com/steinbergmedia/bravura | Music notation |
+
+## 3D characters and surfaces
+
+The people and movements of the Concert, repacked by \`scripts/gente.mjs\` and \`scripts/empaquetar-movimientos.mjs\`, and the surfaces of its stages.
+
+| Source | License | Origin | Use |
+|---|---|---|---|
+| Microsoft Rocketbox avatars and motion capture (Copyright (c) Microsoft Corporation) | MIT | https://github.com/microsoft/Microsoft-Rocketbox | Musicians and audience |
+| \`rocketbox-threejs\`, glTF conversion of those avatars | MIT | https://github.com/ch-bas/rocketbox-threejs | Musicians and audience |
+| Poly Haven textures \`black_painted_planks\`, \`wood_floor_worn\`, \`red_brick_03\`, \`hangar_concrete_floor\`, \`rubber_tiles\` | CC0 1.0 | https://polyhaven.com | Stages |
+
+## Built-in models
+
+| Model | License | Origin | Use |
+|---|---|---|---|
+| YuNet \`face_detection_yunet\` (Shiqi Yu, OpenCV Zoo) | MIT | https://github.com/opencv/opencv_zoo | Finding a photo that shows the singer's face |
+| MediaPipe \`selfie_multiclass_256x256\` (Google), converted to ONNX | Apache-2.0 | https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter | Telling hair, skin and clothes apart in that photo |
 
 ## Ported code
 
@@ -234,9 +252,50 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | \`htdemucs\` (Meta), exported to ONNX | MIT | https://github.com/facebookresearch/demucs | Karaoke |
 | MusiCNN and its heads (MTG, Universitat Pompeu Fabra) | CC BY-NC 4.0, non-commercial use | https://essentia.upf.edu/models.html | Music analysis |
 | \`all-MiniLM-L6-v2\` | Apache-2.0 | https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2 | DJ requests |
+| Opus-MT \`opus-mt-ROMANCE-en\`, \`opus-mt-en-ROMANCE\` and \`opus-mt-mul-en\` (Helsinki-NLP, University of Helsinki), ONNX exports by Xenova | Apache-2.0 | https://huggingface.co/Helsinki-NLP | Lyrics translation |
+| \`paraphrase-multilingual-MiniLM-L12-v2\` (sentence-transformers), ONNX export by Xenova | Apache-2.0 | https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 | Lyrics: search by meaning |
+| Basic Pitch (Spotify), ONNX export | Apache-2.0 | https://github.com/spotify/basic-pitch | Musician mode: notes |
+| CAM++ speaker embeddings (3D-Speaker, Alibaba), ONNX export by k2-fsa/sherpa-onnx | Apache-2.0 | https://github.com/modelscope/3D-Speaker | Who sings: telling voices apart |
+| MADLAD-400 3B MT (Google), ONNX export | Apache-2.0 | https://huggingface.co/google/madlad400-3b-mt | Lyrics translation (MADLAD-400) |
+| Piper-format VITS voices: es_ES davefx, en_US joe, pt_BR cadu, pt_BR jeff, pt_BR faber, pt_PT tugão | CC0 | https://huggingface.co/rhasspy/piper-voices | Radio hosts |
+| Piper-format VITS voices: es_ES carlfm, en_US kristin, en_US norman, en_US ljspeech, en_US john | Public domain | https://huggingface.co/rhasspy/piper-voices | Radio hosts |
+| Piper-format VITS voice es_MX ald | Unlicense | https://huggingface.co/rhasspy/piper-voices | Radio hosts |
+| Piper-format VITS voice es_MX claude (Piper-TTS-Spanish project) | Apache-2.0 | https://huggingface.co/rhasspy/piper-voices | Radio hosts |
+| Piper-format VITS voice es_ES sharvard (Sharvard corpus, University of Edinburgh) | CC BY 3.0 | https://huggingface.co/rhasspy/piper-voices | Radio hosts |
+| Piper-format VITS voice en_GB cori (Hi-Fi Multi-Speaker English TTS Dataset) | CC BY 4.0 | https://huggingface.co/rhasspy/piper-voices | Radio hosts |
+| Piper-format VITS voice en_GB alba (Alba corpus, University of Edinburgh; Hi-Fi TTS base) | CC BY 4.0 | https://huggingface.co/rhasspy/piper-voices | Radio hosts |
+| Piper-format VITS voice en_GB vctk, speaker 9 (CSTR VCTK Corpus, University of Edinburgh; Hi-Fi TTS base) | CC BY 4.0 | https://huggingface.co/rhasspy/piper-voices | Radio hosts |
+| CMU Pronouncing Dictionary (Carnegie Mellon University) | BSD-2-Clause | http://www.speech.cs.cmu.edu/cgi-bin/cmudict | Radio hosts: English voices, and an extract built into the application for English names in Spanish and Portuguese |
 | ONNX Runtime con CUDA (Microsoft) | MIT | https://github.com/microsoft/onnxruntime | Acceleration (Linux, NVIDIA) |
 | CUDA Runtime, cuBLAS, cuFFT and cuRAND (NVIDIA) | CUDA EULA, redistributable libraries | https://docs.nvidia.com/cuda/eula/ | Acceleration (Linux, NVIDIA) |
 | cuDNN (NVIDIA) | cuDNN license agreement, redistribution permitted | https://docs.nvidia.com/deeplearning/cudnn/latest/reference/eula.html | Acceleration (Linux, NVIDIA) |
+
+## CMU Pronouncing Dictionary
+
+An extract of this dictionary is part of the application (\`src-tauri/src/locutor/ingles.txt\`).
+
+Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+   disclaimer. The contents of this file are deemed to be source code.
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following
+   disclaimer in the documentation and/or other materials provided with the distribution.
+
+This work was supported in part by funding from the Defense Advanced Research Projects Agency, the Office of Naval
+Research and the National Science Foundation of the United States of America, and by member companies of the Carnegie
+Mellon Sphinx Speech Consortium. We acknowledge the contributions of many volunteers to the expansion and improvement of
+this dictionary.
+
+THIS SOFTWARE IS PROVIDED BY CARNEGIE MELLON UNIVERSITY "AS IS" AND ANY EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT
+NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO
+EVENT SHALL CARNEGIE MELLON UNIVERSITY NOR ITS EMPLOYEES BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF
+USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT,
+STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF
+ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## Rust components (${rust.length})
 

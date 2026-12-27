@@ -81,15 +81,16 @@ pub struct ResumenCopiaDispositivo {
     pub lista_m3u8: Option<String>,
 }
 
-struct PistaParaCopia {
-    id: i64,
-    ruta: String,
-    titulo: String,
-    artista: String,
-    album: String,
-    numero: Option<u32>,
-    anio: Option<i32>,
-    duracion_seg: f64,
+#[derive(Default)]
+pub(crate) struct PistaParaCopia {
+    pub(crate) id: i64,
+    pub(crate) ruta: String,
+    pub(crate) titulo: String,
+    pub(crate) artista: String,
+    pub(crate) album: String,
+    pub(crate) numero: Option<u32>,
+    pub(crate) anio: Option<i32>,
+    pub(crate) duracion_seg: f64,
 }
 
 /// Sanea un nombre de carpeta o archivo para sistemas FAT32 / exFAT:
@@ -266,7 +267,7 @@ fn transcodificar_a_wav(origen: &Path, destino: &Path) -> NsResult<u64> {
     Ok(b.len() as u64)
 }
 
-fn incrustar_en_copia(
+pub(crate) fn incrustar_en_copia(
     archivo_copiado: &Path,
     pista: &PistaParaCopia,
     portada: Option<(&[u8], &str)>,

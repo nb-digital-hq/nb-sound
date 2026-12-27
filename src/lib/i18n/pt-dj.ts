@@ -72,6 +72,7 @@ export const ptDj: Forma<TextosDj> = {
     descartarNombre: 'Cancelar',
     renombrado: 'Nome salvo.',
     aBiblioteca: 'Adicionar à biblioteca',
+    enEstudio: 'Abrir no Estúdio',
     enBiblioteca: 'Na sua biblioteca',
     anadido: 'Adicionado à sua biblioteca como música de DJ MashUps.',
     conLetra: 'Com a letra sincronizada, composta das músicas que cantam nele.',

@@ -9,10 +9,10 @@ Las letras llegaban de los proveedores como LRC por línea o como texto plano, y
 El karaoke solo existía para la canción que sonaba y se apagaba al cambiar de pista. Hacía falta, con el mismo
 reproductor y en el equipo:
 
-* letras sincronizadas palabra por palabra, también para canciones sin letra publicada;
-* un Modo seguro que tape palabras concretas mientras suenan, decidido sin servicios externos;
-* que el karaoke y el Modo seguro se puedan dejar activos para las canciones siguientes;
-* que el teléfono los use sin inferir nada, con lo que preparó el equipo.
+- letras sincronizadas palabra por palabra, también para canciones sin letra publicada;
+- un Modo seguro que tape palabras concretas mientras suenan, decidido sin servicios externos;
+- que el karaoke y el Modo seguro se puedan dejar activos para las canciones siguientes;
+- que el teléfono los use sin inferir nada, con lo que preparó el equipo.
 
 ## Alternativas consideradas
 
@@ -66,11 +66,11 @@ reproductor y en el equipo:
 
 ## Consecuencias
 
-* Lo que se gana: letra por palabra pulsable en la vista de reproducción, letras para canciones que no tenían, un
+- Lo que se gana: letra por palabra pulsable en la vista de reproducción, letras para canciones que no tenían, un
   Modo seguro que se explica (cobertura por canción) y karaoke que sigue entre canciones; todo sin conexión una vez
   instalado el modelo.
-* Lo que cuesta: de unos 66 MB (Tiny) a 3 GB (Large v3 Turbo) de modelo según el elegido, y minutos de CPU por canción con los modelos
+- Lo que cuesta: de unos 66 MB (Tiny) a 3 GB (Large v3 Turbo) de modelo según el elegido, y minutos de CPU por canción con los modelos
   grandes. Una tabla nueva por pista y otra para la cola.
-* Lo que queda abierto: la calidad de la alineación en canto con mucha instrumentación depende del modelo; el
+- Lo que queda abierto: la calidad de la alineación en canto con mucha instrumentación depende del modelo; el
   filtrado nunca es mejor que la letra y sus tiempos, y la interfaz lo dice. En el teléfono la precisión es la de su
   reproductor (decenas de milisegundos), con márgenes mayores y sin pitido.

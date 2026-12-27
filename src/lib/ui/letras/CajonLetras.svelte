@@ -2,7 +2,7 @@
   @component
   La consola de Letras (ADR-020), hermana de la de karaoke: el modelo activo, lo
   que suena con su estado y sus acciones, la cola con su progreso real, y
-  preparar favoritas, una playlist o toda la biblioteca.
+  preparar favoritas, una playlist o toda la biblioteca. Al final, «Traducir».
 
   Nada se prepara solo: cada canción entra en la cola por una acción de aquí, de
   la barra (Modo seguro con "pausar y preparar") o del menú de una canción.
@@ -10,6 +10,7 @@
   faltan, y mandar a Ajustes a buscarlos era un paso de más.
 -->
 <script lang="ts">
+  import BotonPrivacidad from '#lib/ui/privacidad/BotonPrivacidad.svelte';
   import { onMount } from 'svelte';
   import {
     NsError,
@@ -45,10 +46,13 @@
   import { notificar } from '#lib/core/notificaciones.svelte.ts';
   import { reproductor } from '#lib/core/reproductor.svelte.ts';
   import { textosAparte } from '#lib/i18n/aparte.ts';
+  import VerLasListas from '#lib/ui/biblioteca/VerLasListas.svelte';
   import Cajon from '#lib/ui/Cajon.svelte';
   import DialogoConfirmar from '#lib/ui/DialogoConfirmar.svelte';
   import Icon from '#lib/ui/Icon.svelte';
   import MenuSelector from '#lib/ui/MenuSelector.svelte';
+
+  import SeccionTraducir from './SeccionTraducir.svelte';
 
   const { oncerrar }: { oncerrar: () => void } = $props();
 
@@ -60,6 +64,8 @@
   let actual = $state<LetraPreparada | null>(null);
   let playlists = $state<PlaylistResumen[]>([]);
   let fallo = $state<string | null>(null);
+  /** La descarga chocó con la red apagada: se ofrece ir a encenderla. */
+  let falloSinRed = $state(false);
   /** La confirmación pendiente: preparar la biblioteca o rehacer una corregida. */
   let confirmar = $state<'biblioteca' | 'rehacer' | null>(null);
   /** El modelo cuyas letras se van a rehacer en lote, a la espera de confirmar. */
@@ -156,11 +162,13 @@
 
   async function instalar(m: ModeloWhisper) {
     fallo = null;
+    falloSinRed = false;
     try {
       await agregadoInstalar(idDe(m));
     } catch (error) {
       const codigo = error instanceof NsError ? error.code : '';
       fallo = ta.errores[codigo] ?? ta.error;
+      falloSinRed = codigo === 'NETWORK_DISABLED';
     }
   }
 
@@ -322,6 +330,7 @@
         {/each}
       </ul>
       {#if fallo}<p class="nota aviso" role="alert">{fallo}</p>{/if}
+      {#if falloSinRed}<BotonPrivacidad />{/if}
     </section>
   {/if}
 
@@ -585,6 +594,9 @@
         </ul>
       {/if}
       <div class="botones">
+        {#if estado.listas > 0}
+          <VerLasListas con="letra" {oncerrar} />
+        {/if}
         <button type="button" class="boton" onclick={() => void grupo({ tipo: 'favoritas' })}>
           <Icon nombre="favorito" tamano={16} />{t.prepararFavoritas}
         </button>
@@ -605,6 +617,8 @@
       </div>
     </section>
   {/if}
+
+  <SeccionTraducir {oncerrar} />
 </Cajon>
 
 <DialogoConfirmar

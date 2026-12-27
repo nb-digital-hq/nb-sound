@@ -124,6 +124,8 @@ pub struct CapituloDj {
     pub posicion: u32,
     pub inicio_seg: f64,
     pub manda_seg: f64,
+    /// Cota: la de `dj::actuacion::Capitulo::mapa`.
+    pub mapa: Vec<(f64, f64)>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -163,6 +165,11 @@ pub struct Manifiesto {
     pub next_since: i64,
     pub has_more: bool,
     pub perfil: Perfil,
+    /// Las emisoras propias del PC, para que el teléfono sepa cuándo volver a
+    /// pedirlas (`version`) y cuáles van por horario sin descargarlas enteras.
+    /// Va al final: un cliente que no lo conoce lo ignora (`mobile-radio.md`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub radio: Option<Value>,
 }
 
 fn pistas(conn: &Connection, since: i64) -> NsResult<Vec<Pista>> {
@@ -173,7 +180,8 @@ fn pistas(conn: &Connection, since: i64) -> NsResult<Vec<Pista>> {
                 r.tonalidad, p.verificada,
                 (SELECT t.granularidad FROM letras_tiempos t WHERE t.pista_id = p.id)
          FROM pistas p LEFT JOIN rasgos r ON r.pista_id = p.id
-         WHERE p.sync_version > ?1 ORDER BY p.sync_version, p.id",
+         WHERE p.sync_version > ?1 AND p.estado <> 'oculta'
+         ORDER BY p.sync_version, p.id",
     ))?;
     let filas = bd(s.query_map([since], |f| {
         let id: i64 = f.get(0)?;
@@ -348,6 +356,7 @@ fn listas(conn: &Connection, since: i64) -> NsResult<Vec<Playlist>> {
                                 posicion: c.posicion,
                                 inicio_seg: c.inicio_seg,
                                 manda_seg: c.manda_seg,
+                                mapa: c.mapa,
                             })
                             .collect(),
                     }
@@ -429,7 +438,7 @@ fn perfil(conn: &Connection) -> NsResult<Perfil> {
         )
         .optional())?;
     let (total_pistas, total_favoritas) = bd(conn.query_row(
-        "SELECT count(*), coalesce(sum(favorita), 0) FROM pistas",
+        "SELECT count(*), coalesce(sum(favorita), 0) FROM pistas WHERE estado <> 'oculta'",
         [],
         |f| Ok((f.get(0)?, f.get(1)?)),
     ))?;
@@ -579,6 +588,7 @@ pub fn construir(
         next_since: version,
         has_more: false,
         perfil: perfil(conn)?,
+        radio: None,
     };
     aplicar_seleccion(conn, &mut m, seleccion)?;
     if let Some(l) = limite.filter(|l| *l > 0) {

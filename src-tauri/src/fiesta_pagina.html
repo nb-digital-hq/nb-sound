@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>NB Sound · Modo fiesta</title>
+  <style>
+    /* Tokens de la página: los mismos papeles que la aplicación (fondo,
+       superficie, texto, acento). El acento lo toma la portada de lo que suena. */
+    :root {
+      color-scheme: dark;
+      --fondo: #0d0f14;
+      --superficie: #161a24;
+      --superficie-alta: #1e2331;
+      --borde: #2a3043;
+      --texto: #f3f5f9;
+      --texto-suave: #9aa3b8;
+      --acento: #e8a849;
+      --acento-texto: #15110a;
+      --radio: 14px;
+      --espacio: 12px;
+      --c0: #ff6b6b; --c1: #ff922b; --c2: #ffd43b; --c3: #a9e34b; --c4: #69db7c; --c5: #38d9a9;
+      --c6: #3bc9db; --c7: #4dabf7; --c8: #748ffc; --c9: #9775fa; --c10: #da77f2; --c11: #f783ac;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--fondo); color: var(--texto);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      padding-bottom: calc(84px + env(safe-area-inset-bottom));
+    }
+    header {
+      position: sticky; top: 0; z-index: 2;
+      background: linear-gradient(180deg, color-mix(in srgb, var(--acento) 28%, var(--fondo)), var(--fondo));
+      padding: var(--espacio) var(--espacio) 0;
+    }
+    .marca { font-weight: 800; letter-spacing: .02em; margin: 0; font-size: 1.05rem; }
+    .marca b { color: var(--acento); }
+    .ahora {
+      display: flex; gap: 10px; align-items: center; margin-top: 10px;
+      background: var(--superficie); border: 1px solid var(--borde);
+      border-radius: var(--radio); padding: 8px;
+    }
+    .ahora img, .ahora .sin { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; background: var(--superficie-alta); flex: none; }
+    .ahora .txt { min-width: 0; flex: 1; }
+    .ahora small { color: var(--acento); font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+    .ahora strong, .ahora span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ahora span { color: var(--texto-suave); font-size: .85rem; }
+    nav { display: flex; gap: 6px; padding: 10px 0; overflow-x: auto; }
+    nav button {
+      flex: 1; border: 1px solid var(--borde); background: var(--superficie);
+      color: var(--texto); border-radius: 999px; padding: 8px 12px; font-weight: 600; font-size: .85rem; white-space: nowrap;
+    }
+    nav button[aria-selected="true"] { background: var(--acento); color: var(--acento-texto); border-color: var(--acento); }
+    main { padding: 0 var(--espacio); max-width: 640px; margin: 0 auto; }
+    section[hidden] { display: none; }
+    .tarjeta { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: var(--espacio); margin-bottom: var(--espacio); }
+    .etiqueta { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--acento); font-weight: 700; }
+    input, textarea {
+      width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--borde);
+      background: var(--fondo); color: var(--texto); font-size: 1rem; margin: 6px 0;
+      font-family: inherit;
+    }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--borde); }
+    li:last-child { border-bottom: 0; }
+    li .txt { flex: 1; min-width: 0; }
+    li strong, li span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    li span { color: var(--texto-suave); font-size: .82rem; }
+    button.accion {
+      background: var(--acento); color: var(--acento-texto); border: 0; border-radius: 10px;
+      padding: 9px 12px; font-weight: 700; font-size: .85rem;
+    }
+    button.secundario { background: var(--superficie-alta); color: var(--texto); border: 1px solid var(--borde); border-radius: 10px; padding: 9px 12px; font-weight: 600; }
+    button:disabled { opacity: .5; }
+    .aviso { min-height: 1.2em; color: var(--acento); font-size: .85rem; margin: 6px 0 0; }
+    .punto { width: 12px; height: 12px; border-radius: 50%; flex: none; display: inline-block; }
+    .letra { font-size: 1.35rem; line-height: 1.5; font-weight: 700; text-align: center; }
+    .letra p { margin: .35em 0; color: var(--texto-suave); transition: color .2s, transform .2s; }
+    .letra p.actual { color: var(--texto); transform: scale(1.02); transform-origin: center; }
+    .letra p .dicha { color: var(--canta, var(--acento)); }
+    /* Las líneas de los dos: el degradado de sus colores sobre el texto (un
+       degradado no vale como color y antes salían en blanco). */
+    .letra p.ambos .dicha { background: var(--canta-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .vacio { color: var(--texto-suave); font-size: .9rem; }
+    .reacciones {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 3;
+      display: flex; justify-content: space-around; gap: 6px;
+      padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+      background: color-mix(in srgb, var(--fondo) 92%, transparent); border-top: 1px solid var(--borde);
+    }
+    .reacciones button {
+      flex: 1; background: var(--superficie); border: 1px solid var(--borde); color: var(--texto);
+      border-radius: 14px; padding: 8px 0; font-size: .8rem; font-weight: 600;
+    }
+    .reacciones button b { display: block; font-size: 1.05rem; }
+    .medidor { height: 10px; border-radius: 999px; background: var(--superficie-alta); overflow: hidden; display: flex; margin-top: 6px; }
+    .medidor i { display: block; height: 100%; }
+    .fila { display: flex; gap: 8px; align-items: center; }
+    .fila > * { flex: 1; }
+    .abrir-app { display: inline-block; margin-top: 8px; font-size: .8rem; color: inherit; opacity: .75; text-decoration: underline; }
+    .yo { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+    .yo input { margin: 0; flex: 1; }
+    .yo .punto { width: 16px; height: 16px; }
+    .ayuda { color: var(--texto-suave); font-size: .85rem; margin: 2px 0 8px; line-height: 1.4; }
+    details summary { color: var(--texto-suave); font-size: .85rem; padding: 6px 0; cursor: pointer; }
+    .mi-turno { font-weight: 700; color: var(--texto); }
+    .luz { position: fixed; inset: 0; z-index: 9; border: 0; padding: 0 24px calc(28px + env(safe-area-inset-bottom)); display: flex; align-items: flex-end; justify-content: center; background: #000; overflow: hidden; }
+    .luz[hidden] { display: none; }
+    .luz i { position: absolute; inset: 0; }
+    .luz span { position: relative; padding: 6px 14px; border-radius: 999px; background: rgb(0 0 0 / 55%); color: #fff; font-size: .85rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <p class="marca"><b>NB</b> Sound · <span data-t="fiesta">Modo fiesta</span></p>
+    <div class="ahora">
+      <img id="portada" alt="" hidden>
+      <div class="sin" id="sin-portada"></div>
+      <div class="txt">
+        <small id="ahora-etiqueta" data-t="sonando">Sonando ahora</small>
+        <strong id="ahora-titulo">…</strong>
+        <span id="ahora-artista"></span>
+      </div>
+    </div>
+    <label class="yo"><i class="punto" id="mi-color" aria-hidden="true"></i><input id="alias" maxlength="24" autocomplete="nickname"></label>
+    <a class="abrir-app" id="abrir-app" href="#" data-t="abrirApp">Abrir en NB Sound</a>
+    <nav role="tablist">
+      <button role="tab" data-pestana="pedir" aria-selected="true" data-t="pedir">Pedir</button>
+      <button role="tab" data-pestana="karaoke" aria-selected="false" data-t="karaoke">Karaoke</button>
+      <button role="tab" data-pestana="letra" aria-selected="false" data-t="letra">Letra</button>
+      <button role="tab" data-pestana="juego" aria-selected="false" data-t="juego">A ciegas</button>
+    </nav>
+  </header>
+  <main>
+    <div class="tarjeta" id="tarjeta-luz" hidden>
+      <span class="etiqueta" data-t="luzTitulo">Hay un concierto</span>
+      <p class="ayuda" data-t="luzAyuda">Tu teléfono puede ser una de las luces del público: sube el brillo y levántalo.</p>
+      <button class="accion" id="abrir-luz" data-t="luzAbrir">Ser una luz</button>
+    </div>
+    <section id="pedir">
+      <div class="tarjeta">
+        <p class="ayuda" data-t="pedirAyuda">Busca una canción y pídela. Si quieres, añade una dedicatoria: el locutor la leerá cuando suene.</p>
+        <input id="buscar" type="search" autocomplete="off">
+        <textarea id="dedicatoria" maxlength="80" rows="2"></textarea>
+        <p class="aviso" id="aviso"></p>
+        <ul id="resultados"></ul>
+      </div>
+      <div class="tarjeta">
+        <span class="etiqueta" data-t="sugerencias">Sugerencias de la fiesta</span>
+        <ul id="cola"></ul>
+      </div>
+    </section>
+    <section id="karaoke" hidden>
+      <div class="tarjeta">
+        <p class="mi-turno" id="mi-turno"></p>
+        <p class="ayuda" data-t="karaokeAyuda">Elige la canción que quieres cantar. Cuando te toque, la letra aparece en la pestaña Letra con tu color.</p>
+        <input id="buscar-karaoke" type="search" autocomplete="off">
+        <details><summary data-t="duo">Cantar en dúo</summary><input id="pareja" maxlength="24" autocomplete="off"></details>
+        <ul id="resultados-karaoke"></ul>
+        <p class="aviso" id="aviso-karaoke"></p>
+        <button class="secundario" id="salir-turno" hidden data-t="salirTurno">Dejar mi turno</button>
+      </div>
+      <div class="tarjeta">
+        <span class="etiqueta" data-t="turnos">Turnos</span>
+        <ul id="turnos"></ul>
+      </div>
+    </section>
+    <section id="letra" hidden>
+      <div class="tarjeta">
+        <div id="batalla" hidden>
+          <span class="etiqueta" data-t="batalla">Batalla de coros</span>
+          <div class="medidor" id="medidor"></div>
+        </div>
+        <div class="letra" id="letra-lineas"><p class="vacio" data-t="sinLetra">Esta canción no tiene letra sincronizada.</p></div>
+      </div>
+    </section>
+    <section id="juego" hidden>
+      <div class="tarjeta">
+        <span class="etiqueta" data-t="juego">A ciegas</span>
+        <p class="vacio" id="juego-estado"></p>
+        <ul id="juego-indicios"></ul>
+        <input id="intento" autocomplete="off">
+        <button class="accion" id="enviar-intento" data-t="probar">Probar</button>
+        <p class="aviso" id="aviso-juego"></p>
+      </div>
+      <div class="tarjeta">
+        <span class="etiqueta" data-t="marcador">Marcador</span>
+        <ul id="marcador"></ul>
+      </div>
+    </section>
+  </main>
+  <div class="reacciones" id="reacciones">
+    <button data-r="aplauso" data-ta="aplauso"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11V6a2 2 0 0 1 4 0v4"/><path d="M11 9V4a2 2 0 0 1 4 0v6"/><path d="M15 9a2 2 0 0 1 4 0v5a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-3l-2.5-4a2 2 0 0 1 3.4-2L9 14"/></svg><span id="r0">0</span></button>
+    <button data-r="fuego" data-ta="fuego"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-4-3-6-4-9-2 2-2 4-2 5-1-1-2-3-2-5-3 3-6 6-6 9a7 7 0 0 0 7 7z"/></svg><span id="r1">0</span></button>
+    <button data-r="corazon" data-ta="corazon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/></svg><span id="r2">0</span></button>
+    <button data-r="risa" data-ta="risa"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14a4 4 0 0 0 8 0"/><path d="M9 9.5h.01M15 9.5h.01"/></svg><span id="r3">0</span></button>
+  </div>
+  <button class="luz" id="luz" hidden><i></i><span data-t="luzSalir">Toca para salir</span></button>
+  <script>
+    // Cada invitado ve la página en el idioma de su propio navegador, no en el
+    // del anfitrión: es su teléfono. Sin coincidencia, inglés; el español va en
+    // el marcado para que la página se lea aunque el script no llegue a correr.
+    const TEXTOS = {
+      es: { luzTitulo: 'Hay un concierto', luzAyuda: 'Tu teléfono puede ser una de las luces del público: sube el brillo y levántalo.', luzAbrir: 'Ser una luz', luzSalir: 'Toca para salir', abrirApp: 'Abrir en NB Sound (si lo tienes instalado)', aplauso: 'Aplausos', fuego: 'Fuego', corazon: 'Corazones', risa: 'Risas', titulo: 'NB Sound · Modo fiesta', fiesta: 'Modo fiesta', sonando: 'Sonando ahora', radio: 'En la radio', pausa: 'En pausa', pedir: 'Pedir', karaoke: 'Karaoke', letra: 'Letra', juego: 'A ciegas', pedirAyuda: 'Busca una canción y pídela. Si quieres, añade una dedicatoria: el locutor la leerá cuando suene.', karaokeAyuda: 'Elige la canción que quieres cantar. Cuando te toque, la letra aparece en la pestaña Letra con tu color.', duo: 'Cantar en dúo', teToca: '¡Te toca cantar!', error: 'No se pudo enviar. Inténtalo de nuevo.', sugerencias: 'Sugerencias de la fiesta', alias: 'Tu nombre (para pedir, cantar y jugar)', buscar: 'Buscar canción o artista…', dedicatoria: 'Dedicatoria (opcional): la leerá el locutor', por: 'por', enCola: 'En cola', pendiente: 'Pendiente', sugerir: 'Pedir', cantar: 'Cantar', espera: 'Espera unos segundos o a que se acepten tus peticiones.', enviada: 'Petición enviada.', tuColor: 'Tu color', pareja: 'Con quién cantas (opcional, para un dúo)', buscarKaraoke: 'Busca la canción que quieres cantar…', turnos: 'Turnos', sinTurnos: 'Nadie se ha apuntado todavía.', tuTurno: 'Te toca en el puesto {n}.', sinTurno: 'Apúntate a cantar: elige una canción.', yaTienes: 'Ya tienes un turno en espera.', apuntado: '¡Apuntado! Mira la letra cuando te toque.', nombreFalta: 'Escribe tu nombre para apuntarte.', salirTurno: 'Dejar mi turno', cantando: 'Cantando', batalla: 'Batalla de coros', sinLetra: 'Esta canción no tiene letra sincronizada.', probar: 'Probar', intento: '¿Qué canción es?', marcador: 'Marcador', sinJuego: 'El anfitrión no ha empezado una partida.', reto: 'Canción {n} de {t}', acierto: '¡Acertaste!', cerca: 'Casi…', fallo: 'No es esa.', sinPuntos: 'Aún nadie ha puntuado.', sinKaraoke: 'Ninguna canción con karaoke preparado coincide. Pide al anfitrión que la prepare.' },
+      en: { luzTitulo: 'A concert is on', luzAyuda: 'Your phone can be one of the crowd lights: turn the brightness up and raise it.', luzAbrir: 'Be a light', luzSalir: 'Tap to leave', abrirApp: 'Open in NB Sound (if installed)', aplauso: 'Applause', fuego: 'Fire', corazon: 'Hearts', risa: 'Laughs', titulo: 'NB Sound · Party Mode', fiesta: 'Party Mode', sonando: 'Now playing', radio: 'On the radio', pausa: 'Paused', pedir: 'Request', karaoke: 'Karaoke', letra: 'Lyrics', juego: 'Blind Test', pedirAyuda: 'Search for a song and request it. If you like, add a dedication: the host voice will read it when it plays.', karaokeAyuda: 'Pick the song you want to sing. When it is your turn, the lyrics appear in the Lyrics tab in your colour.', duo: 'Sing as a duet', teToca: 'Your turn to sing!', error: 'Could not send. Try again.', sugerencias: 'Party requests', alias: 'Your name (to request, sing and play)', buscar: 'Search for a song or artist…', dedicatoria: 'Dedication (optional): the host voice will read it', por: 'by', enCola: 'In the queue', pendiente: 'Pending', sugerir: 'Request', cantar: 'Sing', espera: 'Wait a few seconds or until your requests are accepted.', enviada: 'Request sent.', tuColor: 'Your colour', pareja: 'Who you sing with (optional, for a duet)', buscarKaraoke: 'Search for the song you want to sing…', turnos: 'Turns', sinTurnos: 'Nobody has signed up yet.', tuTurno: 'You are number {n} in line.', sinTurno: 'Sign up to sing: pick a song.', yaTienes: 'You already have a turn waiting.', apuntado: 'Signed up! Check the lyrics when it is your turn.', nombreFalta: 'Write your name to sign up.', salirTurno: 'Leave my turn', cantando: 'Singing', batalla: 'Chorus battle', sinLetra: 'This song has no synced lyrics.', probar: 'Guess', intento: 'Which song is it?', marcador: 'Scoreboard', sinJuego: 'The host has not started a game.', reto: 'Song {n} of {t}', acierto: 'You got it!', cerca: 'Close…', fallo: 'Not that one.', sinPuntos: 'Nobody has scored yet.', sinKaraoke: 'No song with karaoke ready matches. Ask the host to prepare it.' },
+      pt: { luzTitulo: 'Há um show', luzAyuda: 'Seu celular pode ser uma das luzes do público: aumente o brilho e levante-o.', luzAbrir: 'Ser uma luz', luzSalir: 'Toque para sair', abrirApp: 'Abrir no NB Sound (se estiver instalado)', aplauso: 'Aplausos', fuego: 'Fogo', corazon: 'Corações', risa: 'Risadas', titulo: 'NB Sound · Modo Festa', fiesta: 'Modo Festa', sonando: 'Tocando agora', radio: 'Na rádio', pausa: 'Em pausa', pedir: 'Pedir', karaoke: 'Karaokê', letra: 'Letra', juego: 'Às Cegas', pedirAyuda: 'Pesquise uma música e peça. Se quiser, adicione uma dedicatória: o locutor vai ler quando tocar.', karaokeAyuda: 'Escolha a música que você quer cantar. Quando for sua vez, a letra aparece na aba Letra com a sua cor.', duo: 'Cantar em dueto', teToca: 'Sua vez de cantar!', error: 'Não foi possível enviar. Tente de novo.', sugerencias: 'Pedidos da festa', alias: 'Seu nome (para pedir, cantar e jogar)', buscar: 'Pesquisar música ou artista…', dedicatoria: 'Dedicatória (opcional): o locutor vai ler', por: 'por', enCola: 'Na fila', pendiente: 'Pendente', sugerir: 'Pedir', cantar: 'Cantar', espera: 'Espere alguns segundos ou até que seus pedidos sejam aceitos.', enviada: 'Pedido enviado.', tuColor: 'Sua cor', pareja: 'Com quem você canta (opcional, para um dueto)', buscarKaraoke: 'Pesquise a música que você quer cantar…', turnos: 'Vez', sinTurnos: 'Ninguém se inscreveu ainda.', tuTurno: 'Você é o número {n} da fila.', sinTurno: 'Inscreva-se para cantar: escolha uma música.', yaTienes: 'Você já tem uma vez esperando.', apuntado: 'Inscrito! Veja a letra quando for sua vez.', nombreFalta: 'Escreva seu nome para se inscrever.', salirTurno: 'Deixar minha vez', cantando: 'Cantando', batalla: 'Batalha de refrões', sinLetra: 'Esta música não tem letra sincronizada.', probar: 'Tentar', intento: 'Qual é a música?', marcador: 'Placar', sinJuego: 'O anfitrião não começou uma partida.', reto: 'Música {n} de {t}', acierto: 'Acertou!', cerca: 'Quase…', fallo: 'Não é essa.', sinPuntos: 'Ninguém pontuou ainda.', sinKaraoke: 'Nenhuma música com karaokê pronto corresponde. Peça ao anfitrião para prepará-la.' }
+    };
+    const idioma = [...(navigator.languages || []), navigator.language]
+      .map(l => (l || '').slice(0, 2).toLowerCase())
+      .find(l => l in TEXTOS) || 'en';
+    const T = TEXTOS[idioma];
+    const $ = id => document.getElementById(id);
+    document.documentElement.lang = idioma;
+    document.title = T.titulo;
+    document.querySelectorAll('[data-t]').forEach(e => { e.textContent = T[e.dataset.t]; });
+    document.querySelectorAll('[data-ta]').forEach(e => { e.setAttribute('aria-label', T[e.dataset.ta]); });
+    // Opcional: la aplicación NB Sound Mobile puede abrir esta misma sesión por su
+    // enlace propio. La web sigue siendo completa: si no está instalada, no pasa nada.
+    // Lleva la pestaña abierta (`vista`) para que la app abra ese mismo sitio.
+    function enlaceApp() {
+      $('abrir-app').href = 'nbsound://fiesta?url=' + encodeURIComponent(location.href) + '&vista=' + pestana;
+    }
+    $('alias').placeholder = T.alias;
+    $('alias').setAttribute('aria-label', T.alias);
+    $('buscar').placeholder = T.buscar;
+    $('dedicatoria').placeholder = T.dedicatoria;
+    $('pareja').placeholder = T.pareja;
+    $('buscar-karaoke').placeholder = T.buscarKaraoke;
+    $('intento').placeholder = T.intento;
+    $('alias').value = localStorage.getItem('nb-alias') || '';
+    $('alias').addEventListener('input', () => localStorage.setItem('nb-alias', $('alias').value.trim()));
+    const colorVar = c => 'var(--c' + (Number(c) % 12) + ')';
+    const fmt = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
+
+    // --- Pestañas ---------------------------------------------------------
+    const VISTAS = ['pedir', 'karaoke', 'letra', 'juego'];
+    // La vista inicial: `#letra` o `?vista=letra` (la usa NB Sound Mobile al abrir el enlace).
+    const pedida = new URLSearchParams(location.search).get('vista') || location.hash.slice(1);
+    let pestana = VISTAS.includes(pedida) ? pedida : 'pedir';
+    function abrirPestana(nombre) {
+      pestana = nombre;
+      document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', String(x.dataset.pestana === nombre)));
+      document.querySelectorAll('main section').forEach(s => { s.hidden = s.id !== nombre; });
+      history.replaceState(null, '', '#' + nombre);
+      enlaceApp();
+      if (nombre === 'juego') cargarJuego();
+    }
+    document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => abrirPestana(b.dataset.pestana)));
+    abrirPestana(pestana);
+
+    // --- Lo que suena y el color de su portada ------------------------------
+    let pistaActual = null;
+    function acentoDePortada(img) {
+      try {
+        const c = document.createElement('canvas');
+        c.width = c.height = 16;
+        const x = c.getContext('2d');
+        x.drawImage(img, 0, 0, 16, 16);
+        const d = x.getImageData(0, 0, 16, 16).data;
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const max = Math.max(d[i], d[i + 1], d[i + 2]), min = Math.min(d[i], d[i + 1], d[i + 2]);
+          if (max - min < 24 || max < 50) continue;
+          r += d[i]; g += d[i + 1]; b += d[i + 2]; n++;
+        }
+        if (!n) return;
+        r = Math.round(r / n); g = Math.round(g / n); b = Math.round(b / n);
+        const luz = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        document.documentElement.style.setProperty('--acento', 'rgb(' + r + ',' + g + ',' + b + ')');
+        document.documentElement.style.setProperty('--acento-texto', luz > 0.55 ? '#111' : '#fff');
+      } catch (_) { /* sin color: queda el acento de la marca */ }
+    }
+    function pintarSonando(d) {
+      const s = d.sonando;
+      $('ahora-etiqueta').textContent = d.radio && (d.radio.emisora || d.radio.tituloVivo) ? T.radio + ' · ' + (d.radio.emisora || '') : T.sonando;
+      $('ahora-titulo').textContent = s ? s.titulo : (d.radio && d.radio.tituloVivo) || T.pausa;
+      $('ahora-artista').textContent = s ? s.artista + (s.album ? ' · ' + s.album : '') : '';
+      const id = s ? s.id : null;
+      if (id !== pistaActual) {
+        pistaActual = id;
+        const img = $('portada');
+        if (s && s.tienePortada) {
+          img.onload = () => { img.hidden = false; $('sin-portada').hidden = true; acentoDePortada(img); };
+          img.src = '/api/portada/' + id;
+        } else {
+          img.hidden = true; $('sin-portada').hidden = false;
+        }
+        cargarLetra();
+      }
+    }
+
+    // --- Pedir ------------------------------------------------------------
+    function filaPista(p, etiqueta, accion) {
+      const li = document.createElement('li');
+      const div = document.createElement('div');
+      div.className = 'txt';
+      const st = document.createElement('strong');
+      st.textContent = p.titulo;
+      const sp = document.createElement('span');
+      sp.textContent = p.artista + (p.album ? ' · ' + p.album : '');
+      div.append(st, sp);
+      const btn = document.createElement('button');
+      btn.className = 'accion';
+      btn.textContent = etiqueta;
+      btn.onclick = () => accion(p.id, btn);
+      li.append(div, btn);
+      return li;
+    }
+    async function buscarEn(q, ul, etiqueta, accion, soloKaraoke) {
+      const r = await fetch('/api/buscar?q=' + encodeURIComponent(q.trim()));
+      if (!r.ok) return;
+      const d = await r.json();
+      // Para cantar solo valen las que tienen el karaoke preparado en el equipo.
+      const pistas = soloKaraoke ? d.pistas.filter(p => p.karaoke) : d.pistas;
+      if (soloKaraoke && !pistas.length && q.trim()) {
+        ul.replaceChildren(Object.assign(document.createElement('li'), { className: 'vacio', textContent: T.sinKaraoke }));
+        return;
+      }
+      ul.replaceChildren(...pistas.map(p => filaPista(p, etiqueta, accion)));
+    }
+    async function sugerir(pistaId, btn) {
+      btn.disabled = true;
+      $('aviso').textContent = '';
+      try {
+        const r = await fetch('/api/sugerir', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pistaId, alias: $('alias').value.trim() || null, dedicatoria: $('dedicatoria').value.trim() || null })
+        });
+        if (r.status === 429) $('aviso').textContent = T.espera;
+        else if (r.ok) { $('aviso').textContent = T.enviada; $('dedicatoria').value = ''; cargarEstado(); }
+        else $('aviso').textContent = T.error;
+      } catch (_) {
+        $('aviso').textContent = T.error;
+      } finally {
+        setTimeout(() => { btn.disabled = false; }, 2000);
+      }
+    }
+    // --- Karaoke ----------------------------------------------------------
+    async function apuntarse(pistaId, btn) {
+      const alias = $('alias').value.trim();
+      if (!alias) { $('aviso-karaoke').textContent = T.nombreFalta; $('alias').focus(); return; }
+      btn.disabled = true;
+      try {
+        const r = await fetch('/api/turno', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pistaId, alias, pareja: $('pareja').value.trim() || null })
+        });
+        $('aviso-karaoke').textContent = r.status === 409 ? T.yaTienes : r.status === 422 ? T.sinKaraoke : r.status === 429 ? T.espera : r.ok ? T.apuntado : T.error;
+      } catch (_) {
+        $('aviso-karaoke').textContent = T.error;
+      } finally {
+        setTimeout(() => { btn.disabled = false; }, 2000);
+      }
+      cargarSala();
+    }
+    $('salir-turno').onclick = async () => { await fetch('/api/turno/salir', { method: 'POST' }); cargarSala(); };
+
+    let ultimaSala = null;
+    let turnoAbierto = null;
+    async function cargarSala() {
+      const r = await fetch('/api/sala');
+      if (!r.ok) return;
+      const d = await r.json();
+      ultimaSala = d;
+      ponerLuces(d.luces || null);
+      $('mi-color').style.background = colorVar(d.miColor);
+      document.documentElement.style.setProperty('--mio', colorVar(d.miColor));
+      $('mi-turno').textContent = d.yoCanto ? T.teToca : d.miTurno ? fmt(T.tuTurno, { n: d.miTurno }) : T.sinTurno;
+      // Al empezar mi turno, la letra se abre sola (una vez por turno).
+      // Solo una vez por turno: nunca vuelve a mover al invitado de pestaña.
+      if (d.yoCantoId != null && d.yoCantoId !== turnoAbierto) { turnoAbierto = d.yoCantoId; abrirPestana('letra'); }
+      $('salir-turno').hidden = !d.miTurno;
+      const turnos = d.turnos.filter(t => t.estado !== 'hecho');
+      $('turnos').replaceChildren(...(turnos.length ? turnos.map(t => {
+        const li = document.createElement('li');
+        const puntos = document.createElement('span');
+        puntos.style.flex = 'none';
+        t.cantantes.forEach(c => { const i = document.createElement('i'); i.className = 'punto'; i.style.background = colorVar(c.color); puntos.append(i); });
+        const div = document.createElement('div');
+        div.className = 'txt';
+        const st = document.createElement('strong');
+        st.textContent = t.cantantes.map(c => c.alias).join(' + ');
+        const sp = document.createElement('span');
+        sp.textContent = (t.estado === 'cantando' ? T.cantando + ' · ' : '') + t.titulo + ' · ' + t.artista;
+        div.append(st, sp);
+        li.append(puntos, div);
+        return li;
+      }) : [Object.assign(document.createElement('li'), { className: 'vacio', textContent: T.sinTurnos })]));
+      d.reacciones.forEach((n, i) => { $('r' + i).textContent = n; });
+      const antes = msAhora() / 1000;
+      if (d.posicionSeg != null) { posicion = { seg: d.posicionSeg, en: performance.now(), quieta: d.sonando === false }; }
+      const cantando = d.turnos.find(t => t.estado === 'cantando' && t.pistaId === d.pistaId);
+      const clave = [d.pistaId ?? '', cantando ? cantando.id : '', cantando ? cantando.cantantes.map(c => c.color).join('.') : ''].join('|');
+      // Otra canción, otro turno o la misma que vuelve a empezar: letra nueva.
+      const volvio = d.posicionSeg != null && d.posicionSeg + 3 < antes && d.posicionSeg < 5;
+      if (clave !== claveLetra || volvio) { claveLetra = clave; cargarLetra(); }
+      pintarBatalla(cantando);
+      if ((d.pistaId ?? null) !== (ultimoSonando ? ultimoSonando.id : null)) cargarEstado();
+      else pintarSonando({ sonando: ultimoSonando, radio: d.radio });
+    }
+    let ultimoSonando = null;
+    function pintarBatalla(t) {
+      const b = $('batalla');
+      if (!t || t.cantantes.length < 2) { b.hidden = true; return; }
+      b.hidden = false;
+      const total = t.aplausos.reduce((a, x) => a + x, 0) || 1;
+      $('medidor').replaceChildren(...t.aplausos.map((n, i) => {
+        const x = document.createElement('i');
+        x.style.width = (100 * n / total) + '%';
+        x.style.background = colorVar(t.cantantes[i].color);
+        return x;
+      }));
+    }
+
+    // --- Letra coloreada --------------------------------------------------
+    let letra = { lineas: [], reparto: [], colores: [] };
+    let posicion = { seg: 0, en: performance.now(), quieta: true };
+    // En pausa (o sin canción) la posición no avanza sola: si avanzara, entre
+    // una consulta y otra se pintaban palabras que luego se despintaban.
+    function msAhora() {
+      return (posicion.quieta ? posicion.seg : posicion.seg + (performance.now() - posicion.en) / 1000) * 1000;
+    }
+    // La letra se rehace cuando cambia la canción, quién canta o vuelve a sonar la
+    // misma: la clave lo dice sin recargar la página.
+    let claveLetra = null;
+    async function cargarLetra() {
+      const r = await fetch('/api/letra');
+      if (!r.ok) return;
+      letra = await r.json();
+      letra.reparto = letra.reparto || [];
+      letra.colores = letra.colores || [];
+      const cont = $('letra-lineas');
+      if (!letra.lineas.length) {
+        cont.replaceChildren(Object.assign(document.createElement('p'), { className: 'vacio', textContent: T.sinLetra }));
+        return;
+      }
+      cont.replaceChildren(...letra.lineas.map((l, i) => {
+        const p = document.createElement('p');
+        const lado = letra.reparto[i];
+        const color = letra.colores.length ? (lado === 2 || lado == null ? letra.colores[0] : letra.colores[lado]) : null;
+        if (color != null) p.style.setProperty('--canta', colorVar(color));
+        if (lado === 2 && letra.colores.length > 1) {
+          p.classList.add('ambos');
+          p.style.setProperty('--canta-grad', 'linear-gradient(90deg,' + colorVar(letra.colores[0]) + ',' + colorVar(letra.colores[1]) + ')');
+        }
+        l.palabras.forEach((w, k) => {
+          const s = document.createElement('span');
+          s.textContent = (k ? ' ' : '') + w.texto;
+          s.dataset.i = w.inicioMs ?? '';
+          p.append(s);
+        });
+        return p;
+      }));
+    }
+    function lineaActual(ms) {
+      let k = -1;
+      letra.lineas.forEach((l, i) => { if (l.inicioMs != null && l.inicioMs <= ms) k = i; });
+      return k;
+    }
+    function animar() {
+      if (letra.lineas.length) {
+        const ms = msAhora();
+        const k = lineaActual(ms);
+        const ps = $('letra-lineas').children;
+        for (let i = 0; i < ps.length; i++) {
+          const actual = i === k;
+          if (ps[i].classList.contains('actual') !== actual) {
+            ps[i].classList.toggle('actual', actual);
+            if (actual && pestana === 'letra') ps[i].scrollIntoView({ block: 'center', behavior: 'smooth' });
+          }
+          // Cada línea se pinta según dónde va la canción, no según lo que se
+          // pintó antes: al volver atrás o empezar otra vez, se despinta.
+          for (const s of ps[i].children) {
+            const dicha = i < k || (i === k && s.dataset.i !== '' && Number(s.dataset.i) <= ms);
+            if (s.classList.contains('dicha') !== dicha) s.classList.toggle('dicha', dicha);
+          }
+        }
+      }
+      requestAnimationFrame(animar);
+    }
+    requestAnimationFrame(animar);
+
+    // --- La luz del concierto ---------------------------------------------
+    // El equipo dice el gesto y dónde va el pulso; entre consulta y consulta lo
+    // lleva el teléfono. Nunca más de tres destellos por segundo, y luz fija para
+    // quien pide menos movimiento.
+    let luces = null, lucesEn = 0, vigilia = null;
+    const calma = matchMedia('(prefers-reduced-motion: reduce)');
+    const mitad = Math.random() < 0.5;
+    function ponerLuces(l) {
+      luces = l; lucesEn = performance.now();
+      $('tarjeta-luz').hidden = !l;
+      if (!l && !$('luz').hidden) cerrarLuz();
+    }
+    async function abrirLuz() {
+      $('luz').hidden = false;
+      try { await document.documentElement.requestFullscreen(); } catch (_) { /* no todos dejan */ }
+      try { vigilia = await navigator.wakeLock.request('screen'); } catch (_) { /* pide https */ }
+      requestAnimationFrame(alumbrar);
+    }
+    function cerrarLuz() {
+      $('luz').hidden = true;
+      if (vigilia) { vigilia.release().catch(() => {}); vigilia = null; }
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    }
+    function alumbrar() {
+      if ($('luz').hidden || !luces) return;
+      const t = luces.llevaSeg + (performance.now() - lucesEn) / 1000;
+      // Un pulso muy rápido se cuenta de dos en dos.
+      const dura = luces.pulsoSeg < 0.34 ? luces.pulsoSeg * 2 : luces.pulsoSeg;
+      const n = Math.floor(t / dura), f = t / dura - n;
+      const quieta = calma.matches && luces.gesto !== 'apagada';
+      let fuerza = 1, color = mitad ? luces.color : luces.otroColor;
+      if (luces.gesto === 'linterna') color = '#fff6e0';
+      else if (luces.gesto === 'apagada') fuerza = 0.06;
+      else if (quieta) fuerza = 0.8;
+      else if (luces.gesto === 'pulso') fuerza = 0.35 + 0.65 * Math.exp(-3 * f);
+      else { fuerza = Math.max(0.12, 1 - 1.7 * f); if ((n % 2 === 0) === mitad) color = '#ffffff'; }
+      const i = $('luz').firstElementChild;
+      i.style.background = color; i.style.opacity = fuerza;
+      requestAnimationFrame(alumbrar);
+    }
+    $('abrir-luz').onclick = abrirLuz;
+    $('luz').onclick = cerrarLuz;
+
+    // --- Reacciones -------------------------------------------------------
+    document.querySelectorAll('#reacciones button').forEach(b => b.addEventListener('click', async () => {
+      b.disabled = true;
+      const linea = lineaActual(msAhora());
+      try {
+        await fetch('/api/reaccion', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tipo: b.dataset.r, linea: linea >= 0 ? linea : null })
+        });
+      } catch (_) { /* sin red: se reintenta tocando otra vez */ }
+      setTimeout(() => { b.disabled = false; }, 1500);
+    }));
+
+    // --- A ciegas ---------------------------------------------------------
+    async function cargarJuego() {
+      const r = await fetch('/api/ciegas');
+      if (!r.ok) return;
+      const d = await r.json();
+      $('juego-estado').textContent = d.activa ? fmt(T.reto, { n: d.indice + 1, t: d.total }) : T.sinJuego;
+      $('intento').disabled = $('enviar-intento').disabled = !d.activa;
+      const pistas = [];
+      if (d.reto) {
+        if (d.reto.artista) pistas.push(d.reto.artista);
+        if (d.reto.album) pistas.push(d.reto.album);
+        d.reto.indicios.forEach(i => pistas.push(i.valor));
+        if (d.reto.titulo) pistas.push(d.reto.titulo);
+      }
+      $('juego-indicios').replaceChildren(...pistas.map(x => Object.assign(document.createElement('li'), { textContent: x })));
+      const m = d.marcador || [];
+      $('marcador').replaceChildren(...(m.length ? m.map(j => {
+        const li = document.createElement('li');
+        const i = document.createElement('i'); i.className = 'punto'; i.style.background = colorVar(j.color);
+        const s = document.createElement('div'); s.className = 'txt'; s.textContent = j.alias;
+        const p = document.createElement('strong'); p.textContent = j.puntos;
+        li.append(i, s, p);
+        return li;
+      }) : [Object.assign(document.createElement('li'), { className: 'vacio', textContent: T.sinPuntos })]));
+    }
+    $('enviar-intento').onclick = async () => {
+      const intento = $('intento').value.trim();
+      if (!intento) return;
+      const r = await fetch('/api/ciegas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ intento, alias: $('alias').value.trim() })
+      });
+      if (r.status === 429) { $('aviso-juego').textContent = T.espera; return; }
+      if (!r.ok) return;
+      const d = await r.json();
+      $('aviso-juego').textContent = d.acierto ? T.acierto : d.cerca ? T.cerca : T.fallo;
+      if (d.acierto) $('intento').value = '';
+      cargarJuego();
+    };
+
+    // --- Arranque y sondeo (dentro de la cuota por minuto) ----------------
+    let tq, tk;
+    $('buscar').addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(() => buscarEn($('buscar').value, $('resultados'), T.sugerir, sugerir), 300); });
+    $('buscar-karaoke').addEventListener('input', () => { clearTimeout(tk); tk = setTimeout(() => buscarEn($('buscar-karaoke').value, $('resultados-karaoke'), T.cantar, apuntarse, true), 300); });
+    async function cargarEstado() {
+      const r = await fetch('/api/estado');
+      if (!r.ok) return;
+      const d = await r.json();
+      ultimoSonando = d.sonando;
+      pintarSonando({ sonando: d.sonando, radio: ultimaSala && ultimaSala.radio });
+      $('cola').replaceChildren(...d.sugerencias.map(s => {
+        const li = document.createElement('li');
+        const div = document.createElement('div');
+        div.className = 'txt';
+        const st = document.createElement('strong');
+        st.textContent = s.titulo;
+        const sp = document.createElement('span');
+        sp.textContent = s.artista + (s.alias ? ' · ' + T.por + ' ' + s.alias : '') + ' · ' + (s.aceptada ? T.enCola : T.pendiente);
+        div.append(st, sp);
+        li.append(div);
+        return li;
+      }));
+    }
+    cargarEstado().then(cargarSala);
+    buscarEn('', $('resultados'), T.sugerir, sugerir);
+    setInterval(cargarSala, 2000);
+    setInterval(cargarEstado, 5000);
+    // Al volver a la pestaña, todo se pone al día de inmediato.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { cargarEstado(); cargarSala(); } });
+    setInterval(() => { if (pestana === 'juego') cargarJuego(); }, 6000);
+  </script>
+</body>
+</html>

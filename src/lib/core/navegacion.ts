@@ -1,7 +1,7 @@
 /**
  * Los destinos de la barra lateral.
  *
- * Contrato: docs/adr/007-information-architecture.md. Los destinos fijos y uno,
+ * Contrato: docs/adr/007-information-architecture.md (Radio entra por ADR-021; Estudio, por ADR-025; Modo músico, por ADR-026; Concierto, por ADR-027). Los destinos fijos y uno,
  * Por revisar, que solo existe mientras hay algo pendiente. Añadir un destino exige
  * un ADR.
  *
@@ -60,6 +60,38 @@ const A_CIEGAS: Destino = {
   },
   icono: 'aCiegas'
 };
+const RADIO: Destino = {
+  id: 'radio',
+  ruta: '/radio',
+  get etiqueta() {
+    return textos.nav.radio;
+  },
+  icono: 'radio'
+};
+const ESTUDIO: Destino = {
+  id: 'estudio',
+  ruta: '/estudio',
+  get etiqueta() {
+    return textos.nav.estudio;
+  },
+  icono: 'ecualizador'
+};
+const MUSICO: Destino = {
+  id: 'musico',
+  ruta: '/musico',
+  get etiqueta() {
+    return textos.nav.musico;
+  },
+  icono: 'partitura'
+};
+const CONCIERTO: Destino = {
+  id: 'concierto',
+  ruta: '/concierto',
+  get etiqueta() {
+    return textos.nav.concierto;
+  },
+  icono: 'escenario'
+};
 const TU_MUSICA: Destino = {
   id: 'tu-musica',
   ruta: '/tu-musica',
@@ -74,6 +106,10 @@ export const DESTINOS: readonly Destino[] = [
   BIBLIOTECA,
   PLAYLISTS,
   DJ,
+  RADIO,
+  ESTUDIO,
+  MUSICO,
+  CONCIERTO,
   A_CIEGAS,
   TU_MUSICA
 ];
@@ -120,7 +156,7 @@ export const SECCIONES: readonly {
     get etiqueta() {
       return textos.nav.secciones.experiencias;
     },
-    destinos: [DJ, A_CIEGAS]
+    destinos: [DJ, RADIO, ESTUDIO, MUSICO, CONCIERTO, A_CIEGAS]
   }
 ];
 

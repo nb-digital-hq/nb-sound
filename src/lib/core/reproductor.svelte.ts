@@ -42,8 +42,11 @@ const VACIA: Instantanea = {
   ciego: false
 };
 
+import { posicionInterpolada, RESINCRONIZAR_MS } from './posicion.ts';
+
 class EstadoDelReproductor {
-  instantanea = $state<Instantanea>(VACIA);
+  /** Se sustituye entera en cada cambio, nunca se toca por dentro: sin proxy profundo (la cola puede tener miles). */
+  instantanea = $state.raw<Instantanea>(VACIA);
   /** Los datos de la pista que suena. */
   pista = $state<PistaResumen | null>(null);
   /** Los picos de la forma de onda de la pista que suena. */
@@ -60,9 +63,10 @@ class EstadoDelReproductor {
 
   /** La posición interpolada, acotada a la duración. */
   readonly posicion = $derived(
-    Math.min(
-      this.instantanea.posicionSeg + (this.sonando ? this.#desde : 0),
-      this.instantanea.duracionSeg || Number.POSITIVE_INFINITY
+    posicionInterpolada(
+      { ...this.instantanea, sonando: this.sonando },
+      0,
+      this.sonando ? this.#desde * 1000 : 0
     )
   );
 
@@ -72,11 +76,21 @@ class EstadoDelReproductor {
    * última instantánea del motor más lo transcurrido), no uno paralelo.
    */
   posicionAhora(): number {
-    const desde = this.sonando ? (performance.now() - this.#recibida) / 1000 : 0;
-    return Math.min(
-      this.instantanea.posicionSeg + desde,
-      this.instantanea.duracionSeg || Number.POSITIVE_INFINITY
+    return posicionInterpolada(
+      { ...this.instantanea, sonando: this.sonando },
+      this.#recibida,
+      performance.now()
     );
+  }
+
+  /**
+   * Vuelve a pedir la posición real al motor. Se llama al abrir una vista que la
+   * enseña (Letras), al volver la ventana a primer plano y cada pocos segundos
+   * mientras suena: la interfaz nunca se queda con una posición propia.
+   */
+  async resincronizar(): Promise<void> {
+    const i = await reproductorEstado().catch(() => null);
+    if (i) this.#recibir(i);
   }
 
   /** Se llama una vez, desde la carcasa. */
@@ -89,6 +103,12 @@ class EstadoDelReproductor {
     });
     const inicial = await reproductorEstado().catch(() => null);
     if (inicial) this.#recibir(inicial);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') void this.resincronizar();
+      });
+      window.addEventListener('focus', () => void this.resincronizar());
+    }
   }
 
   #recibir(i: Instantanea): void {
@@ -122,6 +142,8 @@ class EstadoDelReproductor {
     if (this.sonando && this.#reloj === null) {
       this.#reloj = setInterval(() => {
         this.#desde = (performance.now() - this.#recibida) / 1000;
+        // Sin instantáneas nuevas, la interpolada podría alejarse del motor.
+        if (performance.now() - this.#recibida >= RESINCRONIZAR_MS) void this.resincronizar();
       }, 250);
     } else if (!this.sonando && this.#reloj !== null) {
       clearInterval(this.#reloj);

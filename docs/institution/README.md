@@ -8,10 +8,10 @@ con la oferta institucional de NB Digital.
 
 ## Lo que la aplicación es
 
-* **Completa y gratuita para la persona.** Ninguna función se reserva a una edición de pago.
-* **Local.** Sin cuentas, sin servidores de NB Digital y sin telemetría. La biblioteca, el historial y los ajustes
+- **Completa y gratuita para la persona.** Ninguna función se reserva a una edición de pago.
+- **Local.** Sin cuentas, sin servidores de NB Digital y sin telemetría. La biblioteca, el historial y los ajustes
   viven en el equipo ([privacidad](../audit/privacy.md)).
-* **Sin salidas a internet por defecto que no se puedan apagar.** Un interruptor general y uno por servicio
+- **Sin salidas a internet por defecto que no se puedan apagar.** Un interruptor general y uno por servicio
   ([red](../architecture/network.md)).
 
 ## Dos modelos sobre la misma base
@@ -27,11 +27,11 @@ flowchart LR
   app -. "sin acceso a los datos locales" .- gob
 ```
 
-* **Las aplicaciones para personas son de código abierto.** NB Sound es una de ellas
+- **Las aplicaciones para personas son de código abierto.** NB Sound es una de ellas
   ([licencias](../legal/licensing.md)).
-* **Los módulos y servicios de gobernanza para instituciones son de pago**, con una licencia comercial institucional
+- **Los módulos y servicios de gobernanza para instituciones son de pago**, con una licencia comercial institucional
   por suscripción, y no forman parte de este repositorio.
-* **La frontera es técnica.** NB Sound no depende de ningún componente comercial, no envía a ninguna institución su
+- **La frontera es técnica.** NB Sound no depende de ningún componente comercial, no envía a ninguna institución su
   biblioteca, su historial ni su actividad, y funciona igual exista o no una oferta institucional.
 
 Hoy NB Digital no ofrece ningún módulo institucional para NB Sound. Cuando exista, se licenciará aparte y se integrará
@@ -39,10 +39,10 @@ por un contrato publicado, sin cambiar esta aplicación ni su licencia.
 
 ## Despliegue en equipos gestionados
 
-* **Linux:** `.deb` y `.rpm` para el gestor de paquetes de la flota; el `.tar.gz` para distribuciones sin ellos.
-* **Windows:** `.msi` para instalación desatendida (`msiexec /i ... /qn`).
-* **macOS:** `.dmg`.
-* Las actualizaciones automáticas solo ocurren si alguien pulsa "Buscar actualizaciones" con los servicios en línea
+- **Linux:** `.deb` y `.rpm` para el gestor de paquetes de la flota; el `.tar.gz` para distribuciones sin ellos.
+- **Windows:** `.msi` para instalación desatendida (`msiexec /i ... /qn`).
+- **macOS:** `.dmg`.
+- Las actualizaciones automáticas solo ocurren si alguien pulsa "Buscar actualizaciones" con los servicios en línea
   encendidos; una flota puede gestionar las versiones con sus propias herramientas.
 
 Windows y macOS se publican sin haberse probado en un equipo real ([empaquetado](../developer/packaging.md)).

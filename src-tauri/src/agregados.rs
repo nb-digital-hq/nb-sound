@@ -49,10 +49,56 @@ pub enum IdAgregado {
     WhisperMedium,
     /// Whisper Large v3 Turbo multilingüe.
     WhisperLargeV3Turbo,
+    /// Voz del locutor (ADR-022).
+    VozEsEs1,
+    /// Voz del locutor (ADR-022).
+    VozEsEs2,
+    /// Voz del locutor (ADR-022).
+    VozEsEs3,
+    /// Voz del locutor (ADR-022).
+    VozEsMx1,
+    /// Voz del locutor (ADR-022).
+    VozEsMx2,
+    /// Voz del locutor (ADR-022).
+    VozEnUs1,
+    /// Voz del locutor (ADR-022).
+    VozEnUs2,
+    /// Voz del locutor (ADR-022).
+    VozEnUs3,
+    /// Voz del locutor (ADR-022).
+    VozEnUs4,
+    /// Voz del locutor (ADR-022).
+    VozEnUs5,
+    /// Voz del locutor (ADR-022).
+    VozEnGb1,
+    /// Voz del locutor (ADR-022).
+    VozEnGb2,
+    /// Voz del locutor (ADR-022).
+    VozEnGb3,
+    /// Voz del locutor (ADR-022).
+    VozPtBr1,
+    /// Voz del locutor (ADR-022).
+    VozPtBr2,
+    /// Voz del locutor (ADR-022).
+    VozPtBr3,
+    /// Voz del locutor (ADR-022).
+    VozPtPt1,
+    /// Traducción de letras: Opus-MT ROMANCE↔inglés (español, inglés, portugués).
+    TraduccionBasica,
+    /// Traducción de letras: Opus-MT de muchos idiomas al inglés.
+    TraduccionAmplia,
+    /// Traducción de letras: MADLAD-400 3B, más de 400 idiomas.
+    TraduccionMadlad,
+    /// Codificador de frases multilingüe, para buscar letras por su significado.
+    Significado,
+    /// Basic Pitch, para leer las notas en el modo músico (ADR-026).
+    Notas,
+    /// CAM++, para distinguir las voces de una canción (ADR-028).
+    Voces,
 }
 
 impl IdAgregado {
-    pub const TODOS: [IdAgregado; 9] = [
+    pub const TODOS: [IdAgregado; 32] = [
         IdAgregado::Karaoke,
         IdAgregado::Analisis,
         IdAgregado::TextoDj,
@@ -62,6 +108,29 @@ impl IdAgregado {
         IdAgregado::WhisperSmall,
         IdAgregado::WhisperMedium,
         IdAgregado::WhisperLargeV3Turbo,
+        IdAgregado::VozEsEs1,
+        IdAgregado::VozEsEs2,
+        IdAgregado::VozEsEs3,
+        IdAgregado::VozEsMx1,
+        IdAgregado::VozEsMx2,
+        IdAgregado::VozEnUs1,
+        IdAgregado::VozEnUs2,
+        IdAgregado::VozEnUs3,
+        IdAgregado::VozEnUs4,
+        IdAgregado::VozEnUs5,
+        IdAgregado::VozEnGb1,
+        IdAgregado::VozEnGb2,
+        IdAgregado::VozEnGb3,
+        IdAgregado::VozPtBr1,
+        IdAgregado::VozPtBr2,
+        IdAgregado::VozPtBr3,
+        IdAgregado::VozPtPt1,
+        IdAgregado::TraduccionBasica,
+        IdAgregado::TraduccionAmplia,
+        IdAgregado::TraduccionMadlad,
+        IdAgregado::Significado,
+        IdAgregado::Notas,
+        IdAgregado::Voces,
     ];
 
     /// El nombre de su carpeta.
@@ -77,6 +146,29 @@ impl IdAgregado {
             Self::WhisperSmall => "whisper-small",
             Self::WhisperMedium => "whisper-medium",
             Self::WhisperLargeV3Turbo => "whisper-large-v3-turbo",
+            Self::VozEsEs1 => "voz-es-es-1",
+            Self::VozEsEs2 => "voz-es-es-2",
+            Self::VozEsEs3 => "voz-es-es-3",
+            Self::VozEsMx1 => "voz-es-mx-1",
+            Self::VozEsMx2 => "voz-es-mx-2",
+            Self::VozEnUs1 => "voz-en-us-1",
+            Self::VozEnUs2 => "voz-en-us-2",
+            Self::VozEnUs3 => "voz-en-us-3",
+            Self::VozEnUs4 => "voz-en-us-4",
+            Self::VozEnUs5 => "voz-en-us-5",
+            Self::VozEnGb1 => "voz-en-gb-1",
+            Self::VozEnGb2 => "voz-en-gb-2",
+            Self::VozEnGb3 => "voz-en-gb-3",
+            Self::VozPtBr1 => "voz-pt-br-1",
+            Self::VozPtBr2 => "voz-pt-br-2",
+            Self::VozPtBr3 => "voz-pt-br-3",
+            Self::VozPtPt1 => "voz-pt-pt-1",
+            Self::TraduccionBasica => "traduccion-basica",
+            Self::TraduccionAmplia => "traduccion-amplia",
+            Self::TraduccionMadlad => "traduccion-madlad",
+            Self::Significado => "significado",
+            Self::Notas => "notas",
+            Self::Voces => "voces",
         }
     }
 }
@@ -121,7 +213,7 @@ impl Entrada {
 /// El catálogo de agregados, publicados como archivos de la publicación 1.0.0
 /// (ADR-006), y los modelos de Whisper desde su revisión fija en Hugging Face
 /// (ADR-020).
-pub const CATALOGO: [Entrada; 9] = [
+pub const CATALOGO: [Entrada; 32] = [
     Entrada {
         id: IdAgregado::Karaoke,
         version: "1",
@@ -176,6 +268,29 @@ pub const CATALOGO: [Entrada; 9] = [
     whisper(IdAgregado::WhisperSmall, &WHISPER_SMALL),
     whisper(IdAgregado::WhisperMedium, &WHISPER_MEDIUM),
     whisper(IdAgregado::WhisperLargeV3Turbo, &WHISPER_LARGE_V3_TURBO),
+    whisper(IdAgregado::VozEsEs1, &VOZESES1),
+    whisper(IdAgregado::VozEsEs2, &VOZESES2),
+    whisper(IdAgregado::VozEsEs3, &VOZESES3),
+    whisper(IdAgregado::VozEsMx1, &VOZESMX1),
+    whisper(IdAgregado::VozEsMx2, &VOZESMX2),
+    whisper(IdAgregado::VozEnUs1, &VOZENUS1),
+    whisper(IdAgregado::VozEnUs2, &VOZENUS2),
+    whisper(IdAgregado::VozEnUs3, &VOZENUS3),
+    whisper(IdAgregado::VozEnUs4, &VOZENUS4),
+    whisper(IdAgregado::VozEnUs5, &VOZENUS5),
+    whisper(IdAgregado::VozEnGb1, &VOZENGB1),
+    whisper(IdAgregado::VozEnGb2, &VOZENGB2),
+    whisper(IdAgregado::VozEnGb3, &VOZENGB3),
+    whisper(IdAgregado::VozPtBr1, &VOZPTBR1),
+    whisper(IdAgregado::VozPtBr2, &VOZPTBR2),
+    whisper(IdAgregado::VozPtBr3, &VOZPTBR3),
+    whisper(IdAgregado::VozPtPt1, &VOZPTPT1),
+    whisper(IdAgregado::TraduccionBasica, &TRADUCCION_BASICA),
+    whisper(IdAgregado::TraduccionAmplia, &TRADUCCION_AMPLIA),
+    whisper(IdAgregado::TraduccionMadlad, &TRADUCCION_MADLAD),
+    whisper(IdAgregado::Significado, &SIGNIFICADO),
+    whisper(IdAgregado::Notas, &NOTAS),
+    whisper(IdAgregado::Voces, &VOCES),
 ];
 
 const fn whisper(id: IdAgregado, archivos: &'static [ArchivoRemoto]) -> Entrada {
@@ -316,6 +431,290 @@ const WHISPER_LARGE_V3_TURBO: [ArchivoRemoto; 6] = {
     ]
 };
 
+/// Las voces del locutor (ADR-022), desde una revisión fija del repositorio
+/// público de voces de Piper: el modelo, su tabla de fonemas y, en las inglesas,
+/// el diccionario de pronunciación de CMU desde una revisión fija del suyo.
+/// La licencia de cada conjunto de datos está en `docs/legal/model-licenses.md`.
+const CMUDICT: ArchivoRemoto = ArchivoRemoto {
+    nombre: "cmudict.dict",
+    url: "https://raw.githubusercontent.com/cmusphinx/cmudict/74790861f652b15e4ac49015a90074ad62a27690/cmudict.dict",
+    bytes: 3_618_488,
+    sha256: "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22",
+};
+
+macro_rules! voz {
+    ($nombre:ident, $ruta:literal, modelo: ($mb:literal, $ms:literal), tabla: ($tb:literal, $ts:literal)) => {
+        const $nombre: [ArchivoRemoto; 2] = [
+            ArchivoRemoto {
+                nombre: "voz.onnx",
+                url: concat!("https://huggingface.co/rhasspy/piper-voices/resolve/97f2183611472245675bc257b5849a85ad0e853e/", $ruta, ".onnx"),
+                bytes: $mb,
+                sha256: $ms,
+            },
+            ArchivoRemoto {
+                nombre: "voz.onnx.json",
+                url: concat!("https://huggingface.co/rhasspy/piper-voices/resolve/97f2183611472245675bc257b5849a85ad0e853e/", $ruta, ".onnx.json"),
+                bytes: $tb,
+                sha256: $ts,
+            },
+        ];
+    };
+    ($nombre:ident, $ruta:literal, modelo: ($mb:literal, $ms:literal), tabla: ($tb:literal, $ts:literal), ingles) => {
+        const $nombre: [ArchivoRemoto; 3] = {
+            voz!(BASE, $ruta, modelo: ($mb, $ms), tabla: ($tb, $ts));
+            [BASE[0], BASE[1], CMUDICT]
+        };
+    };
+}
+
+voz!(VOZESES1, "es/es_ES/davefx/medium/es_ES-davefx-medium",
+    modelo: (63_221_984, "d2c9224e122321aac3c33343957fff4d0f465226cb74c66b0f520ca3f8c0dd07"),
+    tabla: (6_175, "7d82d069eccca0f87963bd23c33166fe1ef6d24a6b231543931bfe692397f256"));
+voz!(VOZESES2, "es/es_ES/carlfm/medium/es_ES-carlfm-medium",
+    modelo: (63_221_984, "3daa45b7a637b68b2e36b4b195febd35ae5abc44388331a0af9bc4c377bb9c66"),
+    tabla: (6_246, "34db96ea78ea8e9fa087e399bb5900a716bfaa43c7ec084fe6bf85368ea7bcbc"));
+voz!(VOZESES3, "es/es_ES/sharvard/medium/es_ES-sharvard-medium",
+    modelo: (76_753_841, "234dc4cf0fdb53ccb76b9b2c4d7ef1330364762674c1b78c1b62d8608c528a54"),
+    tabla: (6_160, "c3d92a576c2fb5ac5120c9feeb6dd09e6577a564e20c75b91981ee1ceb441a90"));
+voz!(VOZESMX1, "es/es_MX/ald/medium/es_MX-ald-medium",
+    modelo: (63_221_984, "6ca4b9bc22b3fa19792c212822186fa0f34cb73c1bdced6be83e4038aa946e10"),
+    tabla: (6_173, "94bd0137c7736b2b13ec5c04943e4a0a121b2793ad4bf20c64d625365839edc9"));
+voz!(VOZESMX2, "es/es_MX/claude/high/es_MX-claude-high",
+    modelo: (63_122_309, "3ef40a71ea63852cd8ab7e6fa7d2ecdcfa67a0b47c9c48e3f10e02ee02083ea0"),
+    tabla: (4_963, "1afc81f703c0e4cb3b4d7c0dca096b8b54a98806807f0170cf5eb5557723c12d"));
+voz!(VOZENUS1, "en/en_US/kristin/medium/en_US-kristin-medium",
+    modelo: (63_531_379, "5849957f929cbf720c258f8458692d6103fff2f0e3d3b19c8259474bb06a18d4"),
+    tabla: (4_968, "5681426d4aead22195de70531eeeeddb46493cfaffc5764b2ea3db73428b651c"), ingles);
+voz!(VOZENUS2, "en/en_US/norman/medium/en_US-norman-medium",
+    modelo: (63_531_379, "b9739443232a80a59c7d18810dd856899bf16a7964725f5ab81ea49b1351cb71"),
+    tabla: (4_968, "6c2db7f558a4a8deb9fe822583c1c5105f6c4e834dd0f9de8ad17a888ee9fe1d"), ingles);
+voz!(VOZENUS3, "en/en_US/ljspeech/medium/en_US-ljspeech-medium",
+    modelo: (63_531_379, "6f52a751e2349abe7a76735eb09dc1875298c77ea2342ffd2fef79ff81b87f22"),
+    tabla: (4_972, "141d612cc0a95ed7efc1ca936b845c2364967f2e9217c5dbfcf69fc4d6c65860"), ingles);
+voz!(VOZENUS4, "en/en_US/joe/medium/en_US-joe-medium",
+    modelo: (63_221_984, "abf4b998e34045cbd00eaf050de2de620f81ded6eb8b85a24b022a1c2b3f08d2"),
+    tabla: (6_284, "9b91a652090ffa8a49e36569afa9acc8ead2b3a22a950e8e6ca11914f3e85d56"), ingles);
+voz!(VOZENUS5, "en/en_US/john/medium/en_US-john-medium",
+    modelo: (63_531_379, "789c6c875726e627ddee93d51d8727859abe9c091c3d141591f4b83c2072e988"),
+    tabla: (4_965, "af60f177b6b550f3d7a302720c0fb89e7f94a82b5dca464775ef63b1c69ba09a"), ingles);
+voz!(VOZENGB1, "en/en_GB/cori/medium/en_GB-cori-medium",
+    modelo: (63_221_984, "2e0a55e140de672aa19b182602b407607bd2e6c35fc6020c0b1516053c02e995"),
+    tabla: (6_354, "7204f5ead17759278419129290e51ebb414f09f7ac6cd0e567532592956bbbac"), ingles);
+voz!(VOZENGB2, "en/en_GB/alba/medium/en_GB-alba-medium",
+    modelo: (63_221_984, "1f9da809b6da1ef4190bb5dd6cce4f4af803274539e9cf9e0693085150bac3d7"),
+    tabla: (6_295, "ed4b1f015a8aae5eb26d4bdeed7b712c660f5698a0dd954aa6df9c8be60b900b"), ingles);
+voz!(VOZENGB3, "en/en_GB/vctk/medium/en_GB-vctk-medium",
+    modelo: (76_972_979, "fc3d92d266b1a6c03af2a38215e0eee430ca7fb360f641d7c3dcb17c7670c0f3"),
+    tabla: (8_061, "8cc5a7678bf893c35cb6fde5d0812fb7e2b63e1eef54db250afd525277471f2d"), ingles);
+voz!(VOZPTBR1, "pt/pt_BR/cadu/medium/pt_BR-cadu-medium",
+    modelo: (63_221_984, "d5a662e3f606d5a49dd29ba9ce90c304ae45dd9543f8b0c773bcb0de282499de"),
+    tabla: (6_256, "28c27ae86debf5e304176c5be533bbb3a483e456f42272eeb7dbfede48dae741"));
+voz!(VOZPTBR2, "pt/pt_BR/jeff/medium/pt_BR-jeff-medium",
+    modelo: (63_221_984, "82ddcdb01a0342f078bd89ce2815eda27185818d15e15f06fb9a72ac3bce94e1"),
+    tabla: (6_256, "8dc6e33760a02bc217ae83f8a8ede973c08b0e46c240f48f7f9fb9f0dbe45e0b"));
+voz!(VOZPTBR3, "pt/pt_BR/faber/medium/pt_BR-faber-medium",
+    modelo: (63_221_984, "75e913eb463db0b6ac7ddf68d3e4c9ac19ace36dc3b710a81039b448352b8ffc"),
+    tabla: (6_257, "6b6801319e5a70aa4d75c63343515f55d1cd671ecd1ac511586bc16216812261"));
+voz!(VOZPTPT1, "pt/pt_PT/tug%C3%A3o/medium/pt_PT-tug%C3%A3o-medium",
+    modelo: (63_221_984, "f90d87efaa88ba0d24018f7e74a0ea3feeddeb407bf46332322a3824e9451219"),
+    tabla: (6_280, "511b014b3baeeb7dabc0c96b35ebdc1a039e9436f6912ec94cd85e6a7a6a533e"));
+
+/// Los modelos de traducción de letras, desde revisiones fijas de Hugging Face:
+/// las exportaciones ONNX de Opus-MT (Helsinki-NLP, Apache-2.0) y de
+/// MADLAD-400 3B (Google, Apache-2.0), con el codificador y el decodificador
+/// fusionado cuantizados a int8. Varios modelos comparten carpeta con un prefijo.
+macro_rules! archivo_hf {
+    ($nombre:literal, $repo:literal, $rev:literal, $ruta:literal, $b:literal, $s:literal) => {
+        ArchivoRemoto {
+            nombre: $nombre,
+            url: concat!(
+                "https://huggingface.co/",
+                $repo,
+                "/resolve/",
+                $rev,
+                "/",
+                $ruta
+            ),
+            bytes: $b,
+            sha256: $s,
+        }
+    };
+}
+
+/// Basic Pitch (Apache-2.0) en una revisión fija de su repositorio.
+const NOTAS: [ArchivoRemoto; 1] = [ArchivoRemoto {
+    nombre: "nmp.onnx",
+    url: "https://raw.githubusercontent.com/spotify/basic-pitch/fa5997af0a8210982619003269994a1be25eddf3/basic_pitch/saved_models/icassp_2022/nmp.onnx",
+    bytes: 230_444,
+    sha256: "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",
+}];
+
+/// CAM++ (3D-Speaker, Apache-2.0), exportado a ONNX por sherpa-onnx.
+const VOCES: [ArchivoRemoto; 1] = [ArchivoRemoto {
+    nombre: "campplus.onnx",
+    url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx",
+    bytes: 29_596_979,
+    sha256: "98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5",
+}];
+
+/// `paraphrase-multilingual-MiniLM-L12-v2` (sentence-transformers, Apache-2.0)
+/// exportado a ONNX int8 por Xenova.
+const SIGNIFICADO: [ArchivoRemoto; 2] = [
+    archivo_hf!(
+        "model.onnx",
+        "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+        "2c4055b12046f11709e9df2c122e59ffbdc2f900",
+        "onnx/model_quantized.onnx",
+        118_308_126,
+        "66fc00f5f29afcaff34092e1bdd20008ca3918265a82fb9695a551e510cc4ebc"
+    ),
+    archivo_hf!(
+        "tokenizer.json",
+        "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+        "2c4055b12046f11709e9df2c122e59ffbdc2f900",
+        "tokenizer.json",
+        17_082_913,
+        "b60b6b43406a48bf3638526314f3d232d97058bc93472ff2de930d43686fa441"
+    ),
+];
+
+const TRADUCCION_BASICA: [ArchivoRemoto; 8] = [
+    archivo_hf!(
+        "romance-en.encoder_model_quantized.onnx",
+        "Xenova/opus-mt-ROMANCE-en",
+        "f60feaabe8bb435a5871e7702b25f53a01e770f8",
+        "onnx/encoder_model_quantized.onnx",
+        52_899_741,
+        "13750ba31ee80c88f6bbb28aa03320674c50394efb95f791d5c4f5c8894232bf"
+    ),
+    archivo_hf!(
+        "romance-en.decoder_model_merged_quantized.onnx",
+        "Xenova/opus-mt-ROMANCE-en",
+        "f60feaabe8bb435a5871e7702b25f53a01e770f8",
+        "onnx/decoder_model_merged_quantized.onnx",
+        60_212_803,
+        "5c0d95a8072a463c747343cf25ac9b4a17e9a90e08131e7efab12691ca13c979"
+    ),
+    archivo_hf!(
+        "romance-en.tokenizer.json",
+        "Xenova/opus-mt-ROMANCE-en",
+        "f60feaabe8bb435a5871e7702b25f53a01e770f8",
+        "tokenizer.json",
+        6_120_151,
+        "34979cc78f4dfa92f7b39ad8f0d4068dc7d1be61940f09db5ac77818e013bd99"
+    ),
+    archivo_hf!(
+        "romance-en.config.json",
+        "Xenova/opus-mt-ROMANCE-en",
+        "f60feaabe8bb435a5871e7702b25f53a01e770f8",
+        "config.json",
+        1_361,
+        "df1876a346b1852ef4590bc74c6e180eb2ba10193cf2bded24c31876f357d83c"
+    ),
+    archivo_hf!(
+        "en-romance.encoder_model_quantized.onnx",
+        "Xenova/opus-mt-en-ROMANCE",
+        "9d2ba69ac80c8e8453c3d9a1e2323a0e7b8ca3cd",
+        "onnx/encoder_model_quantized.onnx",
+        52_899_742,
+        "b4ddfd9338ba3d7c6b9c2d1410ed94fb7e06741226918cef6148031101bbd019"
+    ),
+    archivo_hf!(
+        "en-romance.decoder_model_merged_quantized.onnx",
+        "Xenova/opus-mt-en-ROMANCE",
+        "9d2ba69ac80c8e8453c3d9a1e2323a0e7b8ca3cd",
+        "onnx/decoder_model_merged_quantized.onnx",
+        60_212_804,
+        "b5f6d442da7fa69f9d500df90373d2fdca4f799c43696b41888353b5c3c8eb13"
+    ),
+    archivo_hf!(
+        "en-romance.tokenizer.json",
+        "Xenova/opus-mt-en-ROMANCE",
+        "9d2ba69ac80c8e8453c3d9a1e2323a0e7b8ca3cd",
+        "tokenizer.json",
+        6_117_691,
+        "31cabbd7e3857f21bcde266b0e84585ef3282133acce42d3765e8f31cb5f4040"
+    ),
+    archivo_hf!(
+        "en-romance.config.json",
+        "Xenova/opus-mt-en-ROMANCE",
+        "9d2ba69ac80c8e8453c3d9a1e2323a0e7b8ca3cd",
+        "config.json",
+        1_508,
+        "dc4f6f9ffbbf1196ff9e8329e5666fe190aef1b1c6806649d86b962b9bde292c"
+    ),
+];
+
+const TRADUCCION_AMPLIA: [ArchivoRemoto; 4] = [
+    archivo_hf!(
+        "encoder_model_quantized.onnx",
+        "Xenova/opus-mt-mul-en",
+        "72a05e47cee89c718a9db4dc70d02fef3bc39de8",
+        "onnx/encoder_model_quantized.onnx",
+        52_475_294,
+        "5ce609a524375dbdd9c66b62b82b41abc667799022667ce424f20c245bd56925"
+    ),
+    archivo_hf!(
+        "decoder_model_merged_quantized.onnx",
+        "Xenova/opus-mt-mul-en",
+        "72a05e47cee89c718a9db4dc70d02fef3bc39de8",
+        "onnx/decoder_model_merged_quantized.onnx",
+        59_785_040,
+        "6add167a0cd3f78aa298b8f927d2e8645e33cb17df11e92967f0c5b5703c8c4d"
+    ),
+    archivo_hf!(
+        "tokenizer.json",
+        "Xenova/opus-mt-mul-en",
+        "72a05e47cee89c718a9db4dc70d02fef3bc39de8",
+        "tokenizer.json",
+        6_089_424,
+        "7ae61d18c438de0cf069a5cd25edc0d9d899353d710bf0e774819f97201049b9"
+    ),
+    archivo_hf!(
+        "config.json",
+        "Xenova/opus-mt-mul-en",
+        "72a05e47cee89c718a9db4dc70d02fef3bc39de8",
+        "config.json",
+        1_390,
+        "115093532b9893a6e3ec64951db15bafbad200f34929304f9570c3cd7f1dff94"
+    ),
+];
+
+const TRADUCCION_MADLAD: [ArchivoRemoto; 4] = [
+    archivo_hf!(
+        "encoder_model_quantized.onnx",
+        "Serkan007/Google-madlad400-3b-mt-onnx-Merged",
+        "07995f71064c43f2073f30b5daf1f0d0bfd2e2a7",
+        "onnx/encoder_model_quantized.onnx",
+        1_337_248_123,
+        "3ab4690aab2174ca29a9ce30cdb8152d9b639606cf2cf48e77112314e064e393"
+    ),
+    archivo_hf!(
+        "decoder_model_merged_quantized.onnx",
+        "Serkan007/Google-madlad400-3b-mt-onnx-Merged",
+        "07995f71064c43f2073f30b5daf1f0d0bfd2e2a7",
+        "onnx/decoder_model_merged_quantized.onnx",
+        1_870_804_464,
+        "6bd545f6b67ae96ff21d207c7b630b3df7a97a2379b433e060d2a5ea2a4a9a1d"
+    ),
+    archivo_hf!(
+        "tokenizer.json",
+        "Serkan007/Google-madlad400-3b-mt-onnx-Merged",
+        "07995f71064c43f2073f30b5daf1f0d0bfd2e2a7",
+        "tokenizer.json",
+        16_613_995,
+        "03f5d7dc88da0cb4bb6b7a1d9d66ee62f5bd339ef0aaaf6e89d74829df5830c0"
+    ),
+    archivo_hf!(
+        "config.json",
+        "Serkan007/Google-madlad400-3b-mt-onnx-Merged",
+        "07995f71064c43f2073f30b5daf1f0d0bfd2e2a7",
+        "config.json",
+        850,
+        "a7f208db9a60aad30bdbbdd6beb1de5c92a14e1a4c85ce37de7201ea6c3712d9"
+    ),
+];
+
 /// # Errors
 ///
 /// [`NsError::InvalidInput`] si el id no está en el catálogo.
@@ -373,6 +772,26 @@ pub trait Origen {
         destino: &mut dyn Destino,
         progreso: &mut dyn FnMut(u64),
     ) -> NsResult<()>;
+
+    /// Los mismos bytes, si ya los tiene el almacén único de NB Hub (`ResolveModel`).
+    /// Se copian y se verifican igual que una descarga; sin ellos, se descarga.
+    fn compartido(&self, _id: &str, _bytes: u64, _sha256: &str) -> Option<PathBuf> {
+        None
+    }
+}
+
+/// Copia al parcial lo que NB Hub ya tiene. `true` si lo copió entero.
+fn desde_hub(origen: &dyn Origen, id: &str, bytes: u64, sha256: &str, parcial: &Path) -> bool {
+    let Some(ruta) = origen.compartido(id, bytes, sha256) else {
+        return false;
+    };
+    let ok = std::fs::copy(&ruta, parcial).is_ok_and(|n| n == bytes);
+    if ok {
+        tracing::info!(id, "modelo tomado del almacén de NB Hub, sin descargarlo");
+    } else {
+        let _ = std::fs::remove_file(parcial);
+    }
+    ok
 }
 
 impl Origen for Red {
@@ -384,6 +803,10 @@ impl Origen for Red {
         progreso: &mut dyn FnMut(u64),
     ) -> NsResult<()> {
         Red::descargar(self, Servicio::Agregados, url, desde, destino, progreso)
+    }
+
+    fn compartido(&self, id: &str, bytes: u64, sha256: &str) -> Option<PathBuf> {
+        crate::suite::modelos::resolver_de_hub(id, bytes, sha256)
     }
 }
 
@@ -451,6 +874,10 @@ pub fn instalar(
     std::fs::create_dir_all(descargas(rutas)).map_err(|_| NsError::StorageFailure)?;
     let zip = parcial(rutas, e);
     let mut tiene = std::fs::metadata(&zip).map(|m| m.len()).unwrap_or(0);
+    let id = crate::suite::modelos::id_de_modelo(e.id.carpeta(), None);
+    if tiene == 0 && desde_hub(origen, &id, e.bytes, esperado, &zip) {
+        tiene = e.bytes;
+    }
     if tiene < e.bytes {
         let archivo = std::fs::OpenOptions::new()
             .create(true)
@@ -500,6 +927,10 @@ fn instalar_archivos(
     for a in e.archivos {
         let parcial = dir.join(format!("{}.parcial", a.nombre));
         let mut tiene = std::fs::metadata(&parcial).map(|m| m.len()).unwrap_or(0);
+        let id = crate::suite::modelos::id_de_modelo(e.id.carpeta(), Some(a.nombre));
+        if tiene == 0 && desde_hub(origen, &id, a.bytes, a.sha256, &parcial) {
+            tiene = a.bytes;
+        }
         if tiene < a.bytes {
             let archivo = std::fs::OpenOptions::new()
                 .create(true)
@@ -909,6 +1340,95 @@ mod tests {
         assert_eq!(std::fs::read(dir.join("tokenizer.json")).unwrap(), b);
         assert_eq!(instalado(&r, e.id).as_deref(), Some("1"));
         assert!(!carpeta_parciales(&r, &e).exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// NB Hub tiene unos archivos: unos bien, otro con otros bytes.
+    struct ConHub {
+        red: VariosFalsos,
+        hub: Vec<(String, PathBuf)>,
+        descargas: Cell<u32>,
+    }
+
+    impl Origen for ConHub {
+        fn descargar(
+            &self,
+            url: &str,
+            desde: u64,
+            destino: &mut dyn Destino,
+            progreso: &mut dyn FnMut(u64),
+        ) -> NsResult<()> {
+            self.descargas.set(self.descargas.get() + 1);
+            self.red.descargar(url, desde, destino, progreso)
+        }
+
+        fn compartido(&self, id: &str, _bytes: u64, _sha256: &str) -> Option<PathBuf> {
+            self.hub
+                .iter()
+                .find(|(i, _)| i == id)
+                .map(|(_, p)| p.clone())
+        }
+    }
+
+    #[test]
+    fn lo_que_tiene_nb_hub_no_se_descarga_y_se_verifica_igual() {
+        let (d, r) = rutas("hub");
+        let (a, b) = (b"pesos del modelo".to_vec(), b"tokenizador".to_vec());
+        let archivos: &'static [ArchivoRemoto] = Box::leak(Box::new([
+            remoto("encoder_model.onnx", "https://huggingface.co/a", &a),
+            remoto("tokenizer.json", "https://huggingface.co/b", &b),
+        ]));
+        let e = whisper(IdAgregado::WhisperTiny, archivos);
+        let almacen = d.join("almacen-hub");
+        std::fs::create_dir_all(&almacen).unwrap();
+        std::fs::write(almacen.join("enc"), &a).unwrap();
+        // El tokenizador de NB Hub no son los bytes fijados: se descarta y se baja.
+        std::fs::write(almacen.join("tok"), b"otro texto!").unwrap();
+        let origen = ConHub {
+            red: VariosFalsos {
+                archivos: vec![
+                    ("https://huggingface.co/a", a.clone()),
+                    ("https://huggingface.co/b", b.clone()),
+                ],
+                cortar_una_vez: Cell::new(false),
+            },
+            hub: vec![
+                (
+                    "nb.sound/whisper-tiny/encoder_model.onnx".into(),
+                    almacen.join("enc"),
+                ),
+                (
+                    "nb.sound/whisper-tiny/tokenizer.json".into(),
+                    almacen.join("tok"),
+                ),
+            ],
+            descargas: Cell::new(0),
+        };
+        // El tokenizador copiado no pasa la verificación: no queda nada instalado.
+        assert_eq!(
+            instalar(&r, &origen, &e, &mut |_, _| {}),
+            Err(NsError::IntegrityMismatch)
+        );
+        assert_eq!(origen.descargas.get(), 0, "lo de NB Hub no se descarga");
+        // NB Hub ya no ofrece el malo: el codificador sale de NB Hub y el resto, de la red.
+        let origen = ConHub {
+            hub: vec![(
+                "nb.sound/whisper-tiny/encoder_model.onnx".into(),
+                almacen.join("enc"),
+            )],
+            ..origen
+        };
+        instalar(&r, &origen, &e, &mut |_, _| {}).unwrap();
+        assert_eq!(
+            origen.descargas.get(),
+            1,
+            "solo se descarga lo que NB Hub no tiene"
+        );
+        let dir = carpeta(&r, e.id);
+        assert_eq!(std::fs::read(dir.join("encoder_model.onnx")).unwrap(), a);
+        assert_eq!(std::fs::read(dir.join("tokenizer.json")).unwrap(), b);
+        // Los archivos de NB Hub no se tocan.
+        assert_eq!(std::fs::read(almacen.join("enc")).unwrap(), a);
         let _ = std::fs::remove_dir_all(&d);
     }
 

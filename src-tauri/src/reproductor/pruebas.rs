@@ -182,6 +182,42 @@ fn la_sesion_se_restaura_al_volver_a_abrir() {
 }
 
 #[test]
+fn tocar_un_ajuste_recien_abierta_no_empieza_a_sonar_ni_pierde_el_segundo() {
+    let e = escenario("ajuste-abierta", &[(1, 44_100 * 3), (2, 44_100)]);
+    let apuntes = Apuntes::default();
+    {
+        let mut s = servicio(&e, &apuntes);
+        s.atender(Orden::ReproducirPistas {
+            ids: vec![1, 2],
+            desde: 0,
+        });
+        s.atender(Orden::Repeticion(Repeticion::Todo));
+        correr(&mut s, |s| s.instantanea().posicion_seg > 0.5);
+        s.guardar_al_cerrar();
+    }
+    let mut s = servicio(&e, &apuntes);
+    s.atender(Orden::Normalizar(false));
+    s.atender(Orden::Volumen(0.3));
+    s.atender(Orden::Ecualizador(AjustesEcualizador::default()));
+    // Medio segundo de reloj: de sobra para que el motor decodifique y suene.
+    let limite = Instant::now() + Duration::from_millis(500);
+    while Instant::now() < limite {
+        assert!(renderizar(s.motor(), 2_048).iter().all(|v| *v == 0.0));
+        std::thread::sleep(Duration::from_millis(5));
+        s.atender_motor();
+    }
+    let i = s.instantanea();
+    assert_eq!(i.estado, "detenido");
+    assert!(i.posicion_seg > 0.4, "{}", i.posicion_seg);
+    // Al darle a reproducir, sigue donde iba y encadena con la siguiente.
+    s.atender(Orden::PausarReanudar);
+    correr(&mut s, |s| s.instantanea().posicion_seg > 0.0);
+    assert!(s.instantanea().posicion_seg > 0.4);
+    correr(&mut s, |s| s.instantanea().pista_id == Some(2));
+    assert_eq!(s.instantanea().pista_id, Some(2));
+}
+
+#[test]
 fn una_pista_cuyo_archivo_falta_se_avisa_y_se_salta() {
     let e = escenario("falta", &[(1, 10_000), (2, 10_000)]);
     std::fs::remove_file(e.dir.join("1.wav")).unwrap();
@@ -286,6 +322,53 @@ fn el_ecualizador_elegido_se_guarda_en_las_preferencias() {
 }
 
 #[test]
+fn el_ecualizador_y_la_mejora_de_estudio_nunca_suenan_a_la_vez() {
+    use crate::estudio::control::{self, Sonido};
+    let e = escenario("eq-estudio", &[(1, 1_000)]);
+    let encendida = || Sonido {
+        encendido: true,
+        ..Sonido::default()
+    };
+    let con = |activo| {
+        Orden::Ecualizador(AjustesEcualizador {
+            activo,
+            ..AjustesEcualizador::default()
+        })
+    };
+    let leido = || persistencia::leer_ecualizador(&e.db.conexion().unwrap()).unwrap();
+    let apuntes = Apuntes::default();
+    let mut s = servicio(&e, &apuntes);
+    let mando = s.motor.estudio();
+
+    s.atender(con(true));
+    assert_eq!(
+        control::poner(&e.db, &mando, encendida()),
+        Err(NsError::InvalidInput)
+    );
+    s.atender(con(false));
+    control::poner(&e.db, &mando, encendida()).unwrap();
+    s.atender(con(true));
+    assert!(!leido().activo && !mando.hay_sencillo());
+
+    // Quien los tenía los dos encendidos se queda con Estudio y sus bandas.
+    let bandas = crate::audio::ecualizador::PRESELECCIONES[9].bandas_db;
+    persistencia::guardar_ecualizador(
+        &e.db,
+        &AjustesEcualizador {
+            activo: true,
+            preseleccion: Some(9),
+            bandas,
+            preamp: 7.0,
+        },
+    )
+    .unwrap();
+    s.restaurar().unwrap();
+    let a = leido();
+    assert!(!a.activo && !mando.hay_sencillo());
+    assert_eq!((a.preseleccion, a.bandas), (Some(9), bandas));
+}
+
+#[test]
 fn las_preferencias_guardadas_se_leen_tal_cual() {
     let e = escenario("eq-guardado", &[]);
     e.db.conexion()
@@ -366,6 +449,7 @@ fn dj(s: &mut Servicio<Offline>, sesion: i64) {
         sesion,
         posicion: 0,
         desde_seg: 0.0,
+        pausado: false,
     }));
 }
 
@@ -447,6 +531,50 @@ fn con_una_sesion_sonando_la_cola_espera_en_pausa_y_vuelve_al_salir() {
         i.posicion_seg > 1.0,
         "siguió donde estaba: {}",
         i.posicion_seg
+    );
+}
+
+#[test]
+fn la_cola_recien_abierta_vuelve_de_una_sesion_con_su_duracion_y_su_segundo() {
+    let e = escenario(
+        "dj-cola-abierta",
+        &[(1, 44_100 * 6), (2, 44_100 * 6), (3, 44_100 * 6)],
+    );
+    let sesion = sesion_dj(&e.db, &[3, 2], "lista");
+    let apuntes = Apuntes::default();
+    {
+        let mut s = servicio(&e, &apuntes);
+        s.atender(Orden::ReproducirPistas {
+            ids: vec![1, 2],
+            desde: 0,
+        });
+        correr(&mut s, |s| s.instantanea().posicion_seg > 1.0);
+        s.guardar_al_cerrar();
+    }
+    // Recién abierta la cola está detenida: al volver de la sesión la barra debe
+    // seguir enseñando la canción con su duración y el segundo guardado, no 0:00.
+    let mut s = servicio(&e, &apuntes);
+    let antes = s.instantanea();
+    assert_eq!(antes.estado, "detenido");
+    dj(&mut s, sesion);
+    s.atender(Orden::Dj(OrdenDj::Salir));
+    let i = s.instantanea();
+    assert!(i.dj.is_none());
+    assert_eq!((i.pista_id, i.estado.as_str()), (Some(1), "detenido"));
+    assert!((i.duracion_seg - 6.0).abs() < 0.1, "{}", i.duracion_seg);
+    assert!(
+        (i.posicion_seg - antes.posicion_seg).abs() < 0.01,
+        "{} vs {}",
+        i.posicion_seg,
+        antes.posicion_seg
+    );
+    s.atender(Orden::PausarReanudar);
+    correr(&mut s, |s| s.instantanea().posicion_seg > 0.0);
+    assert!(
+        s.instantanea().posicion_seg >= antes.posicion_seg - 0.01,
+        "sigue donde se quedó: {} vs {}",
+        s.instantanea().posicion_seg,
+        antes.posicion_seg
     );
 }
 
@@ -942,4 +1070,363 @@ fn el_modo_persistente_se_recuerda_al_volver_a_abrir_y_el_de_una_cancion_no() {
     let i = s.instantanea();
     assert_eq!(i.modo_seguro, EstadoModo::Persistente);
     assert_eq!(i.karaoke_modo, EstadoModo::Desactivado);
+}
+
+fn ids_cola(s: &Servicio<Offline>) -> Vec<i64> {
+    s.cola.filas().iter().map(|f| f.pista_id).collect()
+}
+
+#[test]
+fn las_peticiones_de_la_fiesta_suenan_en_orden_tras_la_actual() {
+    let seis = 44_100 * 6;
+    let e = escenario(
+        "fiesta-orden",
+        &[(1, seis), (2, seis), (3, seis), (4, seis), (5, seis)],
+    );
+    let apuntes = Apuntes::default();
+    let mut s = servicio(&e, &apuntes);
+    s.atender(Orden::ReproducirPistas {
+        ids: vec![1, 2, 3],
+        desde: 0,
+    });
+    s.atender(Orden::AgregarDeFiesta(4));
+    s.atender(Orden::AgregarDeFiesta(5));
+    assert_eq!(ids_cola(&s), vec![1, 4, 5, 2, 3]);
+    // Quitar las de la fiesta deja la cola como estaba.
+    s.atender(Orden::QuitarDeFiesta);
+    assert_eq!(ids_cola(&s), vec![1, 2, 3]);
+}
+
+#[test]
+fn pedir_en_la_fiesta_la_que_suena_no_la_repite_ni_se_lleva_la_marca() {
+    let seis = 44_100 * 6;
+    let e = escenario("fiesta-misma", &[(1, seis), (2, seis), (3, seis)]);
+    let apuntes = Apuntes::default();
+    let mut s = servicio(&e, &apuntes);
+    s.atender(Orden::ReproducirPistas {
+        ids: vec![1, 2, 3],
+        desde: 0,
+    });
+    s.atender(Orden::AgregarDeFiesta(1));
+    assert_eq!(
+        ids_cola(&s),
+        vec![1, 2, 3],
+        "la que suena no se encola otra vez"
+    );
+    assert!(
+        s.instantanea().cola_fiesta.is_empty(),
+        "ni se marca como de la fiesta"
+    );
+    s.atender(Orden::Siguiente);
+    assert_eq!(
+        s.instantanea().pista_id,
+        Some(2),
+        "pasar a la siguiente pasa"
+    );
+}
+
+#[test]
+fn una_peticion_de_una_cancion_de_la_cola_se_mueve_a_su_turno_sin_duplicarla() {
+    let seis = 44_100 * 6;
+    let e = escenario(
+        "fiesta-mover",
+        &[(1, seis), (2, seis), (3, seis), (4, seis)],
+    );
+    let apuntes = Apuntes::default();
+    let mut s = servicio(&e, &apuntes);
+    s.atender(Orden::ReproducirPistas {
+        ids: vec![1, 2, 3, 4],
+        desde: 1,
+    });
+    // Una que ya sonó (1) y otra que viene más tarde (4).
+    s.atender(Orden::AgregarDeFiesta(4));
+    s.atender(Orden::AgregarDeFiesta(1));
+    s.atender(Orden::AgregarDeFiesta(4));
+    assert_eq!(
+        ids_cola(&s),
+        vec![2, 4, 1, 3],
+        "cada una una sola vez, en orden"
+    );
+    s.atender(Orden::Siguiente);
+    assert_eq!(s.instantanea().pista_id, Some(4));
+    s.atender(Orden::Siguiente);
+    assert_eq!(s.instantanea().pista_id, Some(1));
+    s.atender(Orden::Siguiente);
+    assert_eq!(s.instantanea().pista_id, Some(3));
+    assert!(
+        s.instantanea().cola_fiesta.is_empty(),
+        "las que ya sonaron dejan de contar como de la fiesta"
+    );
+}
+
+#[test]
+fn elegir_otra_musica_no_se_come_las_peticiones_de_la_fiesta() {
+    let seis = 44_100 * 6;
+    let e = escenario("fiesta-otra", &[(1, seis), (2, seis), (3, seis), (4, seis)]);
+    let apuntes = Apuntes::default();
+    let mut s = servicio(&e, &apuntes);
+    s.atender(Orden::ReproducirPistas {
+        ids: vec![1],
+        desde: 0,
+    });
+    s.atender(Orden::AgregarDeFiesta(4));
+    s.atender(Orden::ReproducirPistas {
+        ids: vec![2, 3],
+        desde: 0,
+    });
+    assert_eq!(
+        ids_cola(&s),
+        vec![2, 4, 3],
+        "la petición sigue justo después"
+    );
+    s.atender(Orden::ReproducirPista(1));
+    assert_eq!(s.instantanea().pista_id, Some(1));
+    let cola = ids_cola(&s);
+    let i = s.cola.indice().unwrap();
+    assert_eq!(cola[i + 1], 4, "y sigue siendo la siguiente: {cola:?}");
+    assert_eq!(cola.iter().filter(|&&p| p == 4).count(), 1, "sin duplicar");
+}
+
+#[test]
+fn una_peticion_de_la_fiesta_no_corta_una_partida_a_ciegas() {
+    let seis = 44_100 * 6;
+    let e = escenario("fiesta-ciegas", &[(1, seis), (2, seis), (3, seis)]);
+    let apuntes = Apuntes::default();
+    let mut s = servicio(&e, &apuntes);
+    s.atender(Orden::ReproducirPistas {
+        ids: vec![1],
+        desde: 0,
+    });
+    s.atender(Orden::Fragmento {
+        pista_id: 2,
+        desde_seg: 1.0,
+        segundos: 3.0,
+    });
+    s.atender(Orden::AgregarDeFiesta(3));
+    assert!(s.instantanea().ciego, "el fragmento sigue sonando");
+    correr(&mut s, |s| !s.instantanea().ciego);
+    assert_eq!(ids_cola(&s), vec![1, 3]);
+}
+
+#[test]
+fn el_avance_de_la_posicion_sale_como_mucho_una_vez_por_segundo_y_un_salto_al_momento() {
+    let e = escenario("avance", &[(1, 44_100)]);
+    let s = servicio(&e, &Apuntes::default());
+    let mut base = s.instantanea();
+    base.estado = "reproduciendo".into();
+    base.posicion_seg = 10.0;
+    let mut avance = base.clone();
+    avance.posicion_seg = 10.04;
+    assert!(super::solo_avance(
+        &base,
+        Duration::from_millis(40),
+        &avance
+    ));
+    let mut salto = base.clone();
+    salto.posicion_seg = 42.0;
+    assert!(!super::solo_avance(
+        &base,
+        Duration::from_millis(40),
+        &salto
+    ));
+    let mut pausa = avance.clone();
+    pausa.estado = "pausado".into();
+    assert!(!super::solo_avance(
+        &base,
+        Duration::from_millis(40),
+        &pausa
+    ));
+    let mut otra_cola = avance;
+    otra_cola.cola.push(9);
+    assert!(!super::solo_avance(
+        &base,
+        Duration::from_millis(40),
+        &otra_cola
+    ));
+}
+
+/// Buscar por la letra reproduce la canción desde el verso: las dos órdenes
+/// llegan seguidas y la segunda no puede perderse porque la canción aún se abre.
+#[test]
+fn reproducir_y_saltar_seguidos_suena_desde_el_verso() {
+    let e = escenario("verso", &[(1, 44_100 * 20)]);
+    let apuntes = Apuntes::default();
+    let mut s = servicio(&e, &apuntes);
+    s.atender(Orden::ReproducirPistas {
+        ids: vec![1],
+        desde: 0,
+    });
+    s.atender(Orden::Buscar(12.0));
+    correr(&mut s, |s| s.instantanea().posicion_seg > 12.05);
+    let p = s.instantanea().posicion_seg;
+    assert!((11.9..14.0).contains(&p), "{p}");
+}
+
+/// Entre canciones el plato está detenido y no va a dar nada: que la salida de
+/// las pruebas no lo espere.
+fn callado(s: &mut Servicio<Offline>) {
+    s.motor()
+        .compartido()
+        .terminado
+        .store(true, std::sync::atomic::Ordering::Release);
+}
+
+fn correr_concierto(s: &mut Servicio<Offline>, hasta: impl Fn(&Servicio<Offline>) -> bool) {
+    correr(s, |s| {
+        hasta(s)
+            || s.instantanea()
+                .concierto
+                .is_none_or(|c| c.fase != FaseConcierto::Cancion)
+    });
+    let limite = Instant::now() + Duration::from_secs(40);
+    while !hasta(s) && Instant::now() < limite {
+        std::thread::sleep(Duration::from_millis(5));
+        s.atender_motor();
+        if s.instantanea()
+            .concierto
+            .is_some_and(|c| c.fase == FaseConcierto::Cancion)
+        {
+            let _ = renderizar(s.motor(), 2_048);
+        }
+    }
+    assert!(hasta(s), "{:?}", s.instantanea().concierto);
+}
+
+fn cartel_de_prueba(pistas: &[&[i64]], segundos: f64) -> crate::concierto::cartel::Cartel {
+    use crate::concierto::cartel::{Acto, CancionConcierto, Cartel, PapelCancion};
+    Cartel {
+        actos: pistas
+            .iter()
+            .enumerate()
+            .map(|(a, v)| Acto {
+                artista_id: 1,
+                artista: "a".into(),
+                telonero: false,
+                escenario: if a == 0 {
+                    crate::concierto::Escenario::Club
+                } else {
+                    crate::concierto::Escenario::Estadio
+                },
+                minuto: 0,
+                canciones: v
+                    .iter()
+                    .map(|p| CancionConcierto {
+                        pista_id: *p,
+                        titulo: "x".into(),
+                        duracion_seg: segundos,
+                        papel: PapelCancion::Cuerpo,
+                        energia: 0.5,
+                        caracter: crate::concierto::caracter::Caracter::Animada,
+                    })
+                    .collect(),
+            })
+            .collect(),
+        duracion_seg: 0.0,
+    }
+}
+
+fn empezar(cartel: crate::concierto::cartel::Cartel) -> Orden {
+    Orden::Concierto(OrdenConcierto::Empezar {
+        id: 9,
+        cartel,
+        publico: 0.8,
+        vista: crate::concierto::VistaConcierto::Dibujada,
+        idioma: "es".into(),
+    })
+}
+
+#[test]
+fn el_concierto_pasa_por_sus_fases_y_devuelve_la_cola() {
+    let e = escenario(
+        "concierto",
+        &[(1, 40_000), (2, 30_000), (3, 30_000), (4, 30_000)],
+    );
+    let apuntes = Apuntes::default();
+    let mut s = servicio(&e, &apuntes);
+    s.atender(Orden::ReproducirPistas {
+        ids: vec![1],
+        desde: 0,
+    });
+    s.atender(empezar(cartel_de_prueba(&[&[2, 3], &[4]], 0.68)));
+    let fase = |s: &Servicio<Offline>| s.instantanea().concierto.map(|c| (c.fase, c.indice));
+    assert_eq!(fase(&s), Some((FaseConcierto::Apertura, 0)));
+    assert_eq!(
+        s.instantanea().concierto.map(|c| c.vista),
+        Some(crate::concierto::VistaConcierto::Dibujada)
+    );
+    // El público ya suena en la cuenta atrás.
+    std::thread::sleep(Duration::from_millis(60));
+    s.atender_motor();
+    callado(&mut s);
+    let mut suena = 0.0f32;
+    for _ in 0..40 {
+        for f in renderizar(s.motor(), 1_024) {
+            suena = suena.max(f.abs());
+        }
+    }
+    assert!(suena > 1e-3, "{suena}");
+    // Lo que se prepara en segundo plano no corta el concierto.
+    s.atender(Orden::LetraLista(1));
+    s.atender(Orden::InstrumentalListo(1));
+    assert!(fase(&s).is_some());
+    // En una pausa, siguiente es no esperar.
+    s.atender(Orden::Siguiente);
+    correr_concierto(&mut s, |s| fase(s) == Some((FaseConcierto::Entre, 1)));
+    assert_eq!(
+        cuenta(&e.db, "SELECT count(*) FROM historial WHERE pista_id = 2"),
+        1
+    );
+    s.atender(Orden::Siguiente);
+    correr_concierto(&mut s, |s| fase(s) == Some((FaseConcierto::Cambio, 2)));
+    s.atender(Orden::Anterior);
+    assert_eq!(fase(&s), Some((FaseConcierto::Cancion, 1)));
+    s.atender(Orden::Concierto(OrdenConcierto::Ir(2)));
+    correr_concierto(&mut s, |s| fase(s) == Some((FaseConcierto::Final, 2)));
+    s.atender(Orden::Siguiente);
+    correr_concierto(&mut s, |s| fase(s).is_none());
+    let i = s.instantanea();
+    assert_eq!((i.pista_id, i.estado.as_str()), (Some(1), "pausado"));
+}
+
+#[test]
+fn una_pista_ilegible_no_para_el_concierto_y_pedir_otra_cosa_lo_deja() {
+    let e = escenario("concierto-roto", &[(1, 30_000), (2, 30_000), (3, 30_000)]);
+    std::fs::write(e.dir.join("2.wav"), b"nada").unwrap();
+    let mut s = servicio(&e, &Apuntes::default());
+    s.atender(empezar(cartel_de_prueba(&[&[2, 3]], 0.68)));
+    s.atender(Orden::Siguiente);
+    correr_concierto(&mut s, |s| {
+        s.instantanea()
+            .concierto
+            .is_some_and(|c| c.fase == FaseConcierto::Entre)
+    });
+    s.atender(Orden::ReproducirPistas {
+        ids: vec![1],
+        desde: 0,
+    });
+    let i = s.instantanea();
+    assert!(i.concierto.is_none());
+    assert_eq!((i.pista_id, i.estado.as_str()), (Some(1), "reproduciendo"));
+}
+
+#[test]
+fn lo_que_se_prepara_en_segundo_plano_no_corta_un_mashup_ni_un_fragmento() {
+    let e = escenario("fondo", &[(1, 200_000), (2, 200_000)]);
+    let mut s = servicio(&e, &Apuntes::default());
+    s.atender(Orden::Mashup {
+        mashup_id: 5,
+        ruta: e.dir.join("2.wav"),
+        duracion_seg: 4.5,
+        desde_seg: 0.0,
+    });
+    s.atender(Orden::LetraLista(1));
+    s.atender(Orden::InstrumentalListo(1));
+    assert_eq!(s.instantanea().mashup_id, Some(5));
+    s.atender(Orden::Fragmento {
+        pista_id: 1,
+        desde_seg: 0.0,
+        segundos: 3.0,
+    });
+    s.atender(Orden::LetraLista(1));
+    assert!(s.instantanea().ciego);
 }

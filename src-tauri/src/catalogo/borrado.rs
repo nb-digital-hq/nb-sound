@@ -130,6 +130,9 @@ pub fn borrar_pista(
     let de_mashup = crate::mashup::biblioteca::es_de_mashup(rutas, Path::new(&b.ruta));
     if de_mashup {
         a_la_papelera(&crate::mashup::biblioteca::carpeta(rutas), &b.ruta)?;
+    } else if crate::estudio::versiones::es_de_version(rutas, Path::new(&b.ruta)) {
+        // Lo mismo con una versión de Studio: solo existe en la biblioteca.
+        a_la_papelera(&crate::estudio::versiones::carpeta(rutas), &b.ruta)?;
     } else if con_archivo {
         a_la_papelera(musica.ok_or(NsError::StorageFailure)?, &b.ruta)?;
     }

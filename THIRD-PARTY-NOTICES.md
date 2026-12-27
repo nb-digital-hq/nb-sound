@@ -18,6 +18,24 @@ Regenerate: `node scripts/generate-notices.mjs`
 | IBM Plex Sans | 6.x | OFL-1.1 | https://github.com/IBM/plex | Optional typeface |
 | Atkinson Hyperlegible | 1.x | OFL-1.1 | https://github.com/googlefonts/atkinson-hyperlegible | Optional typeface |
 | Source Sans 3 | 3.x | OFL-1.1 | https://github.com/adobe-fonts/source-sans | Optional typeface |
+| Bravura (Steinberg), as embedded in VexFlow | 1.x | OFL-1.1 | https://github.com/steinbergmedia/bravura | Music notation |
+
+## 3D characters and surfaces
+
+The people and movements of the Concert, repacked by `scripts/gente.mjs` and `scripts/empaquetar-movimientos.mjs`, and the surfaces of its stages.
+
+| Source | License | Origin | Use |
+|---|---|---|---|
+| Microsoft Rocketbox avatars and motion capture (Copyright (c) Microsoft Corporation) | MIT | https://github.com/microsoft/Microsoft-Rocketbox | Musicians and audience |
+| `rocketbox-threejs`, glTF conversion of those avatars | MIT | https://github.com/ch-bas/rocketbox-threejs | Musicians and audience |
+| Poly Haven textures `black_painted_planks`, `wood_floor_worn`, `red_brick_03`, `hangar_concrete_floor`, `rubber_tiles` | CC0 1.0 | https://polyhaven.com | Stages |
+
+## Built-in models
+
+| Model | License | Origin | Use |
+|---|---|---|---|
+| YuNet `face_detection_yunet` (Shiqi Yu, OpenCV Zoo) | MIT | https://github.com/opencv/opencv_zoo | Finding a photo that shows the singer's face |
+| MediaPipe `selfie_multiclass_256x256` (Google), converted to ONNX | Apache-2.0 | https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter | Telling hair, skin and clothes apart in that photo |
 
 ## Ported code
 
@@ -38,15 +56,57 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `htdemucs` (Meta), exported to ONNX | MIT | https://github.com/facebookresearch/demucs | Karaoke |
 | MusiCNN and its heads (MTG, Universitat Pompeu Fabra) | CC BY-NC 4.0, non-commercial use | https://essentia.upf.edu/models.html | Music analysis |
 | `all-MiniLM-L6-v2` | Apache-2.0 | https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2 | DJ requests |
+| Opus-MT `opus-mt-ROMANCE-en`, `opus-mt-en-ROMANCE` and `opus-mt-mul-en` (Helsinki-NLP, University of Helsinki), ONNX exports by Xenova | Apache-2.0 | https://huggingface.co/Helsinki-NLP | Lyrics translation |
+| `paraphrase-multilingual-MiniLM-L12-v2` (sentence-transformers), ONNX export by Xenova | Apache-2.0 | https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 | Lyrics: search by meaning |
+| Basic Pitch (Spotify), ONNX export | Apache-2.0 | https://github.com/spotify/basic-pitch | Musician mode: notes |
+| CAM++ speaker embeddings (3D-Speaker, Alibaba), ONNX export by k2-fsa/sherpa-onnx | Apache-2.0 | https://github.com/modelscope/3D-Speaker | Who sings: telling voices apart |
+| MADLAD-400 3B MT (Google), ONNX export | Apache-2.0 | https://huggingface.co/google/madlad400-3b-mt | Lyrics translation (MADLAD-400) |
+| Piper-format VITS voices: es_ES davefx, en_US joe, pt_BR cadu, pt_BR jeff, pt_BR faber, pt_PT tugão | CC0 | https://huggingface.co/rhasspy/piper-voices | Radio hosts |
+| Piper-format VITS voices: es_ES carlfm, en_US kristin, en_US norman, en_US ljspeech, en_US john | Public domain | https://huggingface.co/rhasspy/piper-voices | Radio hosts |
+| Piper-format VITS voice es_MX ald | Unlicense | https://huggingface.co/rhasspy/piper-voices | Radio hosts |
+| Piper-format VITS voice es_MX claude (Piper-TTS-Spanish project) | Apache-2.0 | https://huggingface.co/rhasspy/piper-voices | Radio hosts |
+| Piper-format VITS voice es_ES sharvard (Sharvard corpus, University of Edinburgh) | CC BY 3.0 | https://huggingface.co/rhasspy/piper-voices | Radio hosts |
+| Piper-format VITS voice en_GB cori (Hi-Fi Multi-Speaker English TTS Dataset) | CC BY 4.0 | https://huggingface.co/rhasspy/piper-voices | Radio hosts |
+| Piper-format VITS voice en_GB alba (Alba corpus, University of Edinburgh; Hi-Fi TTS base) | CC BY 4.0 | https://huggingface.co/rhasspy/piper-voices | Radio hosts |
+| Piper-format VITS voice en_GB vctk, speaker 9 (CSTR VCTK Corpus, University of Edinburgh; Hi-Fi TTS base) | CC BY 4.0 | https://huggingface.co/rhasspy/piper-voices | Radio hosts |
+| CMU Pronouncing Dictionary (Carnegie Mellon University) | BSD-2-Clause | http://www.speech.cs.cmu.edu/cgi-bin/cmudict | Radio hosts: English voices, and an extract built into the application for English names in Spanish and Portuguese |
 | ONNX Runtime con CUDA (Microsoft) | MIT | https://github.com/microsoft/onnxruntime | Acceleration (Linux, NVIDIA) |
 | CUDA Runtime, cuBLAS, cuFFT and cuRAND (NVIDIA) | CUDA EULA, redistributable libraries | https://docs.nvidia.com/cuda/eula/ | Acceleration (Linux, NVIDIA) |
 | cuDNN (NVIDIA) | cuDNN license agreement, redistribution permitted | https://docs.nvidia.com/deeplearning/cudnn/latest/reference/eula.html | Acceleration (Linux, NVIDIA) |
 
-## Rust components (707)
+## CMU Pronouncing Dictionary
+
+An extract of this dictionary is part of the application (`src-tauri/src/locutor/ingles.txt`).
+
+Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+   disclaimer. The contents of this file are deemed to be source code.
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following
+   disclaimer in the documentation and/or other materials provided with the distribution.
+
+This work was supported in part by funding from the Defense Advanced Research Projects Agency, the Office of Naval
+Research and the National Science Foundation of the United States of America, and by member companies of the Carnegie
+Mellon Sphinx Speech Consortium. We acknowledge the contributions of many volunteers to the expansion and improvement of
+this dictionary.
+
+THIS SOFTWARE IS PROVIDED BY CARNEGIE MELLON UNIVERSITY "AS IS" AND ANY EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT
+NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO
+EVENT SHALL CARNEGIE MELLON UNIVERSITY NOR ITS EMPLOYEES BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF
+USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT,
+STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF
+ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+## Rust components (785)
 
 | Component | Version | License | Source |
 |---|---|---|---|
 | `adler2` | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | https://github.com/oyvindln/adler2 |
+| `aead` | 0.5.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
 | `aes` | 0.9.3 | MIT OR Apache-2.0 | https://github.com/RustCrypto/block-ciphers |
 | `aho-corasick` | 1.1.5 | Unlicense OR MIT | https://github.com/BurntSushi/aho-corasick |
 | `alloc-no-stdlib` | 3.0.0 | BSD-3-Clause | https://github.com/dropbox/rust-alloc-no-stdlib |
@@ -56,6 +116,8 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `android_system_properties` | 0.1.6 | MIT OR Apache-2.0 | https://github.com/nical/android_system_properties |
 | `anyhow` | 1.0.104 | MIT OR Apache-2.0 | https://github.com/dtolnay/anyhow |
 | `apple-native-keyring-store` | 1.0.2 | MIT OR Apache-2.0 | https://github.com/open-source-cooperative/apple-native-keyring-store.git |
+| `arboard` | 3.7.0 | MIT OR Apache-2.0 | https://github.com/1Password/arboard |
+| `arrayvec` | 0.7.9 | MIT OR Apache-2.0 | https://github.com/bluss/arrayvec |
 | `asn1-rs` | 0.7.2 | MIT OR Apache-2.0 | https://github.com/rusticata/asn1-rs.git |
 | `asn1-rs-derive` | 0.6.0 | MIT OR Apache-2.0 | https://github.com/rusticata/asn1-rs.git |
 | `asn1-rs-impl` | 0.2.0 | MIT/Apache-2.0 | https://github.com/rusticata/asn1-rs.git |
@@ -80,9 +142,11 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `base64` | 0.22.1 | MIT OR Apache-2.0 | https://github.com/marshallpierce/rust-base64 |
 | `base64` | 0.23.1 | MIT OR Apache-2.0 | https://github.com/marshallpierce/rust-base64 |
 | `base64ct` | 1.8.3 | Apache-2.0 OR MIT | https://github.com/RustCrypto/formats |
+| `bip39` | 2.2.2 | CC0-1.0 | https://github.com/rust-bitcoin/rust-bip39/ |
 | `bit-set` | 0.8.0 | Apache-2.0 OR MIT | https://github.com/contain-rs/bit-set |
 | `bit-vec` | 0.8.0 | Apache-2.0 OR MIT | https://github.com/contain-rs/bit-vec |
 | `bit-vec` | 0.9.1 | Apache-2.0 OR MIT | https://github.com/contain-rs/bit-vec |
+| `bitcoin_hashes` | 0.14.101 | CC0-1.0 | https://github.com/rust-bitcoin/rust-bitcoin |
 | `bitflags` | 1.3.2 | MIT/Apache-2.0 | https://github.com/bitflags/bitflags |
 | `bitflags` | 2.13.2 | MIT OR Apache-2.0 | https://github.com/bitflags/bitflags |
 | `block` | 0.1.6 | MIT | http://github.com/SSheldon/rust-block |
@@ -113,9 +177,14 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `cfg_aliases` | 0.2.2 | MIT | https://github.com/katharostech/cfg_aliases |
 | `cfg-expr` | 0.15.8 | MIT OR Apache-2.0 | https://github.com/EmbarkStudios/cfg-expr |
 | `cfg-if` | 1.0.5 | MIT OR Apache-2.0 | https://github.com/rust-lang/cfg-if |
+| `chacha20` | 0.9.1 | Apache-2.0 OR MIT | https://github.com/RustCrypto/stream-ciphers |
 | `chacha20` | 0.10.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/stream-ciphers |
+| `chacha20poly1305` | 0.10.1 | Apache-2.0 OR MIT | https://github.com/RustCrypto/AEADs/tree/master/chacha20poly1305 |
 | `chrono` | 0.4.45 | MIT OR Apache-2.0 | https://github.com/chronotope/chrono |
+| `cipher` | 0.4.4 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
 | `cipher` | 0.5.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
+| `clipboard-win` | 5.5.0 | BSL-1.0 | https://github.com/DoumanAsh/clipboard-win |
+| `cmake` | 0.1.58 | MIT OR Apache-2.0 | https://github.com/rust-lang/cmake-rs |
 | `cmov` | 0.5.4 | Apache-2.0 OR MIT | https://github.com/RustCrypto/utils |
 | `combine` | 4.6.9 | MIT | https://github.com/Marwes/combine |
 | `concurrent-queue` | 2.5.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/concurrent-queue |
@@ -128,6 +197,7 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `core-graphics` | 0.25.0 | MIT OR Apache-2.0 | https://github.com/servo/core-foundation-rs |
 | `core-graphics-types` | 0.2.0 | MIT OR Apache-2.0 | https://github.com/servo/core-foundation-rs |
 | `coreaudio-rs` | 0.14.2 | MIT/Apache-2.0 | https://github.com/RustAudio/coreaudio-rs.git |
+| `counter` | 0.7.1 | MIT | https://github.com/coriolinus/counter-rs |
 | `cpal` | 0.18.2 | Apache-2.0 | https://github.com/RustAudio/cpal |
 | `cpubits` | 0.1.1 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
 | `cpufeatures` | 0.2.17 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
@@ -136,6 +206,8 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `crc-catalog` | 2.5.0 | MIT OR Apache-2.0 | https://github.com/akhilles/crc-catalog.git |
 | `crc32fast` | 1.5.3 | MIT OR Apache-2.0 | https://github.com/srijs/rust-crc32fast |
 | `crossbeam-channel` | 0.5.17 | MIT OR Apache-2.0 | https://github.com/crossbeam-rs/crossbeam |
+| `crossbeam-deque` | 0.8.8 | MIT OR Apache-2.0 | https://github.com/crossbeam-rs/crossbeam |
+| `crossbeam-epoch` | 0.9.21 | MIT OR Apache-2.0 | https://github.com/crossbeam-rs/crossbeam |
 | `crossbeam-utils` | 0.8.23 | MIT OR Apache-2.0 | https://github.com/crossbeam-rs/crossbeam |
 | `crypto-common` | 0.1.7 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
 | `crypto-common` | 0.2.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
@@ -148,6 +220,7 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `darling` | 0.24.1 | MIT | https://github.com/TedDriggs/darling |
 | `darling_core` | 0.24.1 | MIT | https://github.com/TedDriggs/darling |
 | `darling_macro` | 0.24.1 | MIT | https://github.com/TedDriggs/darling |
+| `dashmap` | 6.2.1 | MIT | https://github.com/xacrimon/dashmap |
 | `dasp_frame` | 0.11.0 | MIT OR Apache-2.0 | https://github.com/rustaudio/dasp.git |
 | `dasp_sample` | 0.11.0 | MIT OR Apache-2.0 | https://github.com/rustaudio/sample.git |
 | `data-encoding` | 2.11.1 | MIT | https://github.com/ia0/data-encoding |
@@ -172,6 +245,7 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `dlopen2_derive` | 0.4.3 | MIT | https://github.com/OpenByteDev/dlopen2 |
 | `doctest-file` | 1.1.1 | 0BSD | https://codeberg.org/Goat7658/doctest-file |
 | `dom_query` | 0.28.0 | MIT | https://github.com/niklak/dom_query |
+| `downcast-rs` | 1.2.1 | MIT/Apache-2.0 | https://github.com/marcianx/downcast-rs |
 | `dpi` | 0.1.2 | Apache-2.0 AND MIT | https://github.com/rust-windowing/winit |
 | `dtoa` | 1.0.11 | MIT OR Apache-2.0 | https://github.com/dtolnay/dtoa |
 | `dtoa-short` | 0.3.5 | MPL-2.0 | https://github.com/upsuper/dtoa-short |
@@ -180,6 +254,7 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `ebur128` | 0.1.11 | MIT | https://github.com/sdroege/ebur128 |
 | `ed25519` | 2.2.3 | Apache-2.0 OR MIT | https://github.com/RustCrypto/signatures/tree/master/ed25519 |
 | `ed25519-dalek` | 2.2.0 | BSD-3-Clause | https://github.com/dalek-cryptography/curve25519-dalek/tree/main/ed25519-dalek |
+| `either` | 1.19.0 | MIT OR Apache-2.0 | https://github.com/rayon-rs/either |
 | `embed_plist` | 1.2.2 | MIT OR Apache-2.0 | https://github.com/nvzqz/embed-plist-rs |
 | `embed-resource` | 3.0.12 | MIT | https://github.com/nabijaczleweli/rust-embed-resource |
 | `endi` | 1.1.1 | MIT | https://github.com/zeenix/endi |
@@ -188,6 +263,7 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `equivalent` | 1.0.3 | Apache-2.0 OR MIT | https://github.com/indexmap-rs/equivalent |
 | `erased-serde` | 0.4.11 | MIT OR Apache-2.0 | https://github.com/dtolnay/erased-serde |
 | `errno` | 0.3.14 | MIT OR Apache-2.0 | https://github.com/lambda-fairy/rust-errno |
+| `error-code` | 3.4.0 | BSL-1.0 | https://github.com/DoumanAsh/error-code |
 | `event-listener` | 5.4.2 | Apache-2.0 OR MIT | https://github.com/smol-rs/event-listener |
 | `event-listener-strategy` | 0.5.4 | Apache-2.0 OR MIT | https://github.com/smol-rs/event-listener-strategy |
 | `extended` | 0.1.0 | MIT | https://github.com/depp/extended-rs |
@@ -196,18 +272,21 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `fastrand` | 2.5.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/fastrand |
 | `fdeflate` | 0.3.7 | MIT OR Apache-2.0 | https://github.com/image-rs/fdeflate |
 | `fiat-crypto` | 0.2.9 | MIT OR Apache-2.0 OR BSD-1-Clause | https://github.com/mit-plv/fiat-crypto |
-| `field-offset` | 0.3.6 | MIT OR Apache-2.0 | https://github.com/Diggsey/rust-field-offset |
+| `field-offset` | 0.3.8 | MIT OR Apache-2.0 | https://github.com/Diggsey/rust-field-offset |
 | `filetime` | 0.2.29 | MIT/Apache-2.0 | https://github.com/alexcrichton/filetime |
 | `find-msvc-tools` | 0.1.15 | MIT OR Apache-2.0 | https://github.com/rust-lang/cc-rs |
+| `fixedbitset` | 0.5.9 | MIT OR Apache-2.0 | https://github.com/petgraph/fixedbitset |
 | `flacenc` | 0.5.1 | Apache-2.0 | https://github.com/yotarok/flacenc-rs/ |
 | `flate2` | 1.1.10 | MIT OR Apache-2.0 | https://github.com/rust-lang/flate2-rs |
 | `flume` | 0.12.0 | Apache-2.0/MIT | https://github.com/zesterer/flume |
 | `fnv` | 1.0.7 | Apache-2.0 / MIT | https://github.com/servo/rust-fnv |
+| `foldhash` | 0.1.5 | Zlib | https://github.com/orlp/foldhash |
 | `foldhash` | 0.2.0 | Zlib | https://github.com/orlp/foldhash |
 | `foreign-types` | 0.5.0 | MIT/Apache-2.0 | https://github.com/sfackler/foreign-types |
 | `foreign-types-macros` | 0.2.4 | MIT/Apache-2.0 | https://github.com/sfackler/foreign-types |
 | `foreign-types-shared` | 0.3.1 | MIT/Apache-2.0 | https://github.com/sfackler/foreign-types |
 | `form_urlencoded` | 1.2.3 | MIT OR Apache-2.0 | https://github.com/servo/rust-url |
+| `fst` | 0.4.7 | Unlicense/MIT | https://github.com/BurntSushi/fst |
 | `futures-channel` | 0.3.34 | MIT OR Apache-2.0 | https://github.com/rust-lang/futures-rs |
 | `futures-core` | 0.3.34 | MIT OR Apache-2.0 | https://github.com/rust-lang/futures-rs |
 | `futures-executor` | 0.3.34 | MIT OR Apache-2.0 | https://github.com/rust-lang/futures-rs |
@@ -225,6 +304,7 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `gdkx11` | 0.18.2 | MIT | https://github.com/gtk-rs/gtk3-rs |
 | `gdkx11-sys` | 0.18.2 | MIT | https://github.com/gtk-rs/gtk3-rs |
 | `generic-array` | 0.14.7 | MIT | https://github.com/fizyk20/generic-array.git |
+| `gethostname` | 1.1.0 | Apache-2.0 | https://codeberg.org/swsnr/gethostname.rs.git |
 | `getrandom` | 0.2.17 | MIT OR Apache-2.0 | https://github.com/rust-random/getrandom |
 | `getrandom` | 0.3.4 | MIT OR Apache-2.0 | https://github.com/rust-random/getrandom |
 | `getrandom` | 0.4.3 | MIT OR Apache-2.0 | https://github.com/rust-random/getrandom |
@@ -241,6 +321,8 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `gtk3-macros` | 0.18.2 | MIT | https://github.com/gtk-rs/gtk3-rs |
 | `hash32` | 0.3.1 | MIT OR Apache-2.0 | https://github.com/japaric/hash32 |
 | `hashbrown` | 0.12.3 | MIT OR Apache-2.0 | https://github.com/rust-lang/hashbrown |
+| `hashbrown` | 0.14.5 | MIT OR Apache-2.0 | https://github.com/rust-lang/hashbrown |
+| `hashbrown` | 0.15.5 | MIT OR Apache-2.0 | https://github.com/rust-lang/hashbrown |
 | `hashbrown` | 0.16.1 | MIT OR Apache-2.0 | https://github.com/rust-lang/hashbrown |
 | `hashbrown` | 0.17.1 | MIT OR Apache-2.0 | https://github.com/rust-lang/hashbrown |
 | `hashlink` | 0.12.2 | MIT OR Apache-2.0 | https://github.com/djc/hashlink |
@@ -249,7 +331,10 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `heck` | 0.5.0 | MIT OR Apache-2.0 | https://github.com/withoutboats/heck |
 | `hermit-abi` | 0.5.3 | MIT OR Apache-2.0 | https://github.com/hermit-os/hermit-rs |
 | `hex` | 0.4.3 | MIT OR Apache-2.0 | https://github.com/KokaKiwi/rust-hex |
+| `hex-conservative` | 0.2.3 | CC0-1.0 | https://github.com/rust-bitcoin/hex-conservative |
+| `hkdf` | 0.12.4 | MIT OR Apache-2.0 | https://github.com/RustCrypto/KDFs/ |
 | `hkdf` | 0.13.0 | MIT OR Apache-2.0 | https://github.com/RustCrypto/KDFs/ |
+| `hmac` | 0.12.1 | MIT OR Apache-2.0 | https://github.com/RustCrypto/MACs |
 | `hmac` | 0.13.0 | MIT OR Apache-2.0 | https://github.com/RustCrypto/MACs |
 | `html5ever` | 0.39.0 | MIT OR Apache-2.0 | https://github.com/servo/html5ever |
 | `http` | 1.5.0 | MIT OR Apache-2.0 | https://github.com/hyperium/http |
@@ -276,14 +361,18 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `idna_adapter` | 1.2.2 | Apache-2.0 OR MIT | https://github.com/hsivonen/idna_adapter |
 | `if-addrs` | 0.15.0 | MIT OR BSD-3-Clause | https://github.com/messense/if-addrs |
 | `image` | 0.25.10 | MIT OR Apache-2.0 | https://github.com/image-rs/image |
+| `include_dir` | 0.7.4 | MIT | https://github.com/Michael-F-Bryan/include_dir |
+| `include_dir_macros` | 0.7.4 | MIT | https://github.com/Michael-F-Bryan/include_dir |
 | `indexmap` | 1.9.3 | Apache-2.0 OR MIT | https://github.com/bluss/indexmap |
 | `indexmap` | 2.14.2 | Apache-2.0 OR MIT | https://github.com/indexmap-rs/indexmap |
 | `infer` | 0.22.0 | MIT | https://github.com/bojand/infer |
 | `inotify` | 0.11.5 | ISC | https://github.com/hannobraun/inotify-rs |
 | `inotify-sys` | 0.1.8 | ISC | https://github.com/hannobraun/inotify-sys |
+| `inout` | 0.1.4 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
 | `inout` | 0.2.5 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
 | `interprocess` | 2.4.8 | 0BSD OR Apache-2.0 | https://github.com/kotauskas/interprocess |
 | `ipnet` | 2.12.2 | MIT OR Apache-2.0 | https://github.com/krisprice/ipnet |
+| `itertools` | 0.14.0 | MIT OR Apache-2.0 | https://github.com/rust-itertools/itertools |
 | `itoa` | 1.0.18 | MIT OR Apache-2.0 | https://github.com/dtolnay/itoa |
 | `javascriptcore-rs` | 1.1.2 | MIT | https://github.com/tauri-apps/javascriptcore-rs |
 | `javascriptcore-rs-sys` | 1.1.1 | MIT | https://github.com/tauri-apps/javascriptcore-rs |
@@ -316,6 +405,19 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `libloading` | 0.9.0 | ISC | https://github.com/nagisa/rust_libloading/ |
 | `libredox` | 0.1.25 | MIT | https://gitlab.redox-os.org/redox-os/libredox.git |
 | `libsqlite3-sys` | 0.38.2 | MIT | https://github.com/rusqlite/rusqlite |
+| `lingua` | 1.8.0 | Apache-2.0 | https://github.com/pemistahl/lingua-rs |
+| `lingua-catalan-language-model` | 1.3.0 | Apache-2.0 | https://github.com/pemistahl/lingua-rs |
+| `lingua-chinese-language-model` | 1.3.0 | Apache-2.0 | https://github.com/pemistahl/lingua-rs |
+| `lingua-dutch-language-model` | 1.3.0 | Apache-2.0 | https://github.com/pemistahl/lingua-rs |
+| `lingua-english-language-model` | 1.3.0 | Apache-2.0 | https://github.com/pemistahl/lingua-rs |
+| `lingua-french-language-model` | 1.3.0 | Apache-2.0 | https://github.com/pemistahl/lingua-rs |
+| `lingua-german-language-model` | 1.3.0 | Apache-2.0 | https://github.com/pemistahl/lingua-rs |
+| `lingua-italian-language-model` | 1.3.0 | Apache-2.0 | https://github.com/pemistahl/lingua-rs |
+| `lingua-japanese-language-model` | 1.3.0 | Apache-2.0 | https://github.com/pemistahl/lingua-rs |
+| `lingua-korean-language-model` | 1.3.0 | Apache-2.0 | https://github.com/pemistahl/lingua-rs |
+| `lingua-portuguese-language-model` | 1.3.0 | Apache-2.0 | https://github.com/pemistahl/lingua-rs |
+| `lingua-russian-language-model` | 1.3.0 | Apache-2.0 | https://github.com/pemistahl/lingua-rs |
+| `lingua-spanish-language-model` | 1.3.0 | Apache-2.0 | https://github.com/pemistahl/lingua-rs |
 | `linux-raw-sys` | 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | https://github.com/sunfishcode/linux-raw-sys |
 | `litemap` | 0.8.3 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | `lock_api` | 0.4.14 | MIT OR Apache-2.0 | https://github.com/Amanieu/parking_lot |
@@ -325,6 +427,7 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `log` | 0.4.34 | MIT OR Apache-2.0 | https://github.com/rust-lang/log |
 | `mach2` | 0.6.0 | BSD-2-Clause OR MIT OR Apache-2.0 | https://github.com/JohnTitor/mach2 |
 | `malloc_buf` | 0.0.6 | MIT | https://github.com/SSheldon/malloc_buf |
+| `maplit` | 1.0.2 | MIT/Apache-2.0 | https://github.com/bluss/maplit |
 | `markup5ever` | 0.39.0 | MIT OR Apache-2.0 | https://github.com/servo/html5ever |
 | `matchers` | 0.2.0 | MIT | https://github.com/hawkw/matchers |
 | `matchit` | 0.8.4 | MIT AND BSD-3-Clause | https://github.com/ibraheemdev/matchit |
@@ -343,8 +446,10 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `moxcms` | 0.8.1 | BSD-3-Clause OR Apache-2.0 | https://github.com/awxkee/moxcms.git |
 | `mpris-server` | 0.11.0 | MPL-2.0 | https://github.com/SeaDve/mpris-server |
 | `muda` | 0.20.0 | Apache-2.0 OR MIT | https://github.com/tauri-apps/muda |
-| `nb-capability` | 1.0.0 | Apache-2.0 |  |
-| `nb-protocol` | 1.0.0 | Apache-2.0 |  |
+| `nb-backup` | 1.1.0 | Apache-2.0 |  |
+| `nb-capability` | 1.1.0 | Apache-2.0 |  |
+| `nb-protocol` | 1.1.0 | Apache-2.0 |  |
+| `nb-suite` | 1.1.0 | Apache-2.0 |  |
 | `ndarray` | 0.17.2 | MIT OR Apache-2.0 | https://github.com/rust-ndarray/ndarray |
 | `ndk` | 0.9.0 | MIT OR Apache-2.0 | https://github.com/rust-mobile/ndk |
 | `ndk-context` | 0.1.1 | MIT OR Apache-2.0 | https://github.com/rust-windowing/android-ndk-rs |
@@ -352,8 +457,10 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `new_debug_unreachable` | 1.0.6 | MIT | https://github.com/mbrubeck/rust-debug-unreachable |
 | `nix` | 0.31.3 | MIT | https://github.com/nix-rust/nix |
 | `nom` | 7.1.3 | MIT | https://github.com/Geal/nom |
+| `nom` | 8.0.0 | MIT | https://github.com/rust-bakery/nom |
 | `notify` | 8.2.1 | CC0-1.0 | https://github.com/notify-rs/notify.git |
 | `notify-types` | 2.2.0 | MIT OR Apache-2.0 | https://github.com/notify-rs/notify.git |
+| `ntapi` | 0.4.3 | Apache-2.0 OR MIT | https://github.com/MSxDOS/ntapi |
 | `nu-ansi-term` | 0.50.3 | MIT | https://github.com/nushell/nu-ansi-term |
 | `num` | 0.4.3 | MIT OR Apache-2.0 | https://github.com/rust-num/num |
 | `num_enum` | 0.7.6 | BSD-3-Clause OR MIT OR Apache-2.0 | https://github.com/illicitonion/num_enum |
@@ -384,6 +491,7 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `objc2-encode` | 4.1.0 | MIT | https://github.com/madsmtm/objc2 |
 | `objc2-exception-helper` | 0.1.1 | Zlib OR Apache-2.0 OR MIT | https://github.com/madsmtm/objc2 |
 | `objc2-foundation` | 0.3.2 | MIT | https://github.com/madsmtm/objc2 |
+| `objc2-io-kit` | 0.3.2 | Zlib OR Apache-2.0 OR MIT | https://github.com/madsmtm/objc2 |
 | `objc2-io-surface` | 0.3.2 | Zlib OR Apache-2.0 OR MIT | https://github.com/madsmtm/objc2 |
 | `objc2-osa-kit` | 0.3.2 | Zlib OR Apache-2.0 OR MIT | https://github.com/madsmtm/objc2 |
 | `objc2-quartz-core` | 0.3.2 | Zlib OR Apache-2.0 OR MIT | https://github.com/madsmtm/objc2 |
@@ -393,11 +501,15 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `ogg_pager` | 0.8.0 | MIT OR Apache-2.0 | https://github.com/Serial-ATA/lofty-rs |
 | `oid-registry` | 0.8.1 | MIT OR Apache-2.0 | https://github.com/rusticata/oid-registry.git |
 | `once_cell` | 1.21.4 | MIT OR Apache-2.0 | https://github.com/matklad/once_cell |
+| `opaque-debug` | 0.3.1 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
 | `openssl-probe` | 0.2.2 | MIT OR Apache-2.0 | https://github.com/rustls/openssl-probe |
 | `option-ext` | 0.2.0 | MPL-2.0 | https://github.com/soc/option-ext.git |
+| `opusic-c` | 1.6.1 | BSD-3-Clause | https://github.com/DoumanAsh/opusic-c |
+| `opusic-sys` | 0.7.9 | BSD-3-Clause | https://github.com/DoumanAsh/opusic-sys |
 | `ordered-stream` | 0.2.0 | MIT OR Apache-2.0 | https://github.com/danieldg/ordered-stream |
 | `ort` | 2.0.0-rc.15 | MIT OR Apache-2.0 | https://github.com/pykeio/ort |
 | `ort-sys` | 2.0.0-rc.15 | MIT OR Apache-2.0 | https://github.com/pykeio/ort |
+| `os_pipe` | 1.2.4 | MIT | https://github.com/oconnor663/os_pipe.rs |
 | `osakit` | 0.3.1 | MIT OR Apache-2.0 | https://github.com/mdevils/rust-osakit |
 | `pango` | 0.18.3 | MIT | https://github.com/gtk-rs/gtk-rs-core |
 | `pango-sys` | 0.18.0 | MIT | https://github.com/gtk-rs/gtk-rs-core |
@@ -410,6 +522,7 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `pastey` | 0.2.3 | MIT OR Apache-2.0 | https://github.com/as1100k/pastey |
 | `pem` | 4.0.0 | MIT | https://github.com/jcreekmore/pem-rs.git |
 | `percent-encoding` | 2.3.2 | MIT OR Apache-2.0 | https://github.com/servo/rust-url/ |
+| `petgraph` | 0.8.3 | MIT OR Apache-2.0 | https://github.com/petgraph/petgraph |
 | `phf` | 0.13.1 | MIT | https://github.com/rust-phf/rust-phf |
 | `phf_codegen` | 0.13.1 | MIT | https://github.com/rust-phf/rust-phf |
 | `phf_generator` | 0.13.1 | MIT | https://github.com/rust-phf/rust-phf |
@@ -422,6 +535,7 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `plist` | 1.10.3 | MIT | https://github.com/ebarnard/rust-plist/ |
 | `png` | 0.18.1 | MIT OR Apache-2.0 | https://github.com/image-rs/image-png |
 | `polling` | 3.11.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/polling |
+| `poly1305` | 0.8.0 | Apache-2.0 OR MIT | https://github.com/RustCrypto/universal-hashes |
 | `portable-atomic` | 1.15.0 | Apache-2.0 OR MIT | https://github.com/taiki-e/portable-atomic |
 | `portable-atomic-util` | 0.2.8 | Apache-2.0 OR MIT | https://github.com/taiki-e/portable-atomic-util |
 | `potential_utf` | 0.1.6 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
@@ -437,6 +551,7 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `proc-macro2` | 1.0.107 | MIT OR Apache-2.0 | https://github.com/dtolnay/proc-macro2 |
 | `pxfm` | 0.1.30 | BSD-3-Clause OR Apache-2.0 | https://github.com/awxkee/pxfm |
 | `qrcode` | 0.14.1 | MIT OR Apache-2.0 | https://github.com/kennytm/qrcode-rust |
+| `quick-xml` | 0.41.0 | MIT | https://github.com/tafia/quick-xml |
 | `quick-xml` | 0.42.0 | MIT | https://github.com/tafia/quick-xml |
 | `quote` | 1.0.47 | MIT OR Apache-2.0 | https://github.com/dtolnay/quote |
 | `r-efi` | 5.3.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | https://github.com/r-efi/r-efi |
@@ -451,6 +566,8 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `rand_core` | 0.10.1 | MIT OR Apache-2.0 | https://github.com/rust-random/rand_core |
 | `raw-window-handle` | 0.6.2 | MIT OR Apache-2.0 OR Zlib | https://github.com/rust-windowing/raw-window-handle |
 | `rawpointer` | 0.2.1 | MIT/Apache-2.0 | https://github.com/bluss/rawpointer/ |
+| `rayon` | 1.12.0 | MIT OR Apache-2.0 | https://github.com/rayon-rs/rayon |
+| `rayon-core` | 1.13.0 | MIT OR Apache-2.0 | https://github.com/rayon-rs/rayon |
 | `rcgen` | 0.14.10 | MIT OR Apache-2.0 | https://github.com/rustls/rcgen |
 | `realfft` | 3.5.1 | MIT | https://github.com/HEnquist/realfft |
 | `recvmsg` | 1.0.0 | 0BSD |  |
@@ -508,6 +625,7 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `serde_with` | 3.24.0 | MIT OR Apache-2.0 | https://github.com/jonasbb/serde_with/ |
 | `serde_with_macros` | 3.24.0 | MIT OR Apache-2.0 | https://github.com/jonasbb/serde_with/ |
 | `serde-untagged` | 0.1.9 | MIT OR Apache-2.0 | https://github.com/dtolnay/serde-untagged |
+| `serde-wasm-bindgen` | 0.6.5 | MIT | https://github.com/RReverser/serde-wasm-bindgen |
 | `serialize-to-javascript` | 0.1.2 | MIT OR Apache-2.0 | https://github.com/chippers/serialize-to-javascript |
 | `serialize-to-javascript-impl` | 0.1.2 | MIT OR Apache-2.0 | https://github.com/chippers/serialize-to-javascript |
 | `servo_arc` | 0.4.3 | MIT OR Apache-2.0 | https://github.com/servo/stylo |
@@ -539,6 +657,8 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `string_cache` | 0.9.0 | MIT OR Apache-2.0 | https://github.com/servo/string-cache |
 | `string_cache_codegen` | 0.6.1 | MIT OR Apache-2.0 | https://github.com/servo/string-cache |
 | `strsim` | 0.11.1 | MIT | https://github.com/rapidfuzz/strsim-rs |
+| `strum` | 0.27.2 | MIT | https://github.com/Peternator7/strum |
+| `strum_macros` | 0.27.2 | MIT | https://github.com/Peternator7/strum |
 | `subtle` | 2.6.1 | BSD-3-Clause | https://github.com/dalek-cryptography/subtle |
 | `swift-rs` | 1.0.9 | MIT OR Apache-2.0 | https://github.com/Brendonovich/swift-rs |
 | `symlink` | 0.1.0 | MIT/Apache-2.0 | https://gitlab.com/chris-morgan/symlink |
@@ -564,6 +684,7 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `sync_wrapper` | 1.0.2 | Apache-2.0 | https://github.com/Actyx/sync_wrapper |
 | `synstructure` | 0.13.2 | MIT | https://github.com/mystor/synstructure |
 | `synstructure` | 0.14.0 | MIT | https://github.com/mystor/synstructure |
+| `sysinfo` | 0.40.5 | MIT | https://github.com/GuillaumeGomez/sysinfo |
 | `system-configuration` | 0.7.0 | MIT OR Apache-2.0 | https://github.com/mullvad/system-configuration-rs |
 | `system-configuration-sys` | 0.6.0 | MIT OR Apache-2.0 | https://github.com/mullvad/system-configuration-rs |
 | `system-deps` | 6.2.2 | MIT OR Apache-2.0 | https://github.com/gdesmott/system-deps |
@@ -624,6 +745,7 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `transpose` | 0.2.3 | MIT OR Apache-2.0 | https://github.com/ejmahler/transpose |
 | `trash` | 5.2.9 | MIT | https://github.com/ArturKovacs/trash |
 | `tray-icon` | 0.25.1 | MIT OR Apache-2.0 | https://github.com/tauri-apps/tray-icon |
+| `tree_magic_mini` | 3.2.2 | MIT | https://github.com/mbrubeck/tree_magic/ |
 | `triple_buffer` | 9.0.0 | MPL-2.0 | https://github.com/HadrienG2/triple-buffer |
 | `try-lock` | 0.2.5 | MIT | https://github.com/seanmonstar/try-lock |
 | `ts-rs` | 12.0.1 | MIT | https://github.com/Aleph-Alpha/ts-rs |
@@ -636,6 +758,7 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `unicode-ident` | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | https://github.com/dtolnay/unicode-ident |
 | `unicode-normalization` | 0.1.26 | (MIT OR Apache-2.0) AND Unicode-3.0 | https://github.com/unicode-rs/unicode-normalization |
 | `unicode-segmentation` | 1.13.3 | MIT OR Apache-2.0 | https://github.com/unicode-rs/unicode-segmentation |
+| `universal-hash` | 0.5.1 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
 | `untrusted` | 0.9.0 | ISC | https://github.com/briansmith/untrusted |
 | `ureq` | 3.5.0 | MIT OR Apache-2.0 | https://github.com/algesten/ureq |
 | `ureq-proto` | 0.6.5 | MIT OR Apache-2.0 | https://github.com/algesten/ureq-proto |
@@ -662,6 +785,12 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `wasm-bindgen-macro-support` | 0.2.129 | MIT OR Apache-2.0 | https://github.com/wasm-bindgen/wasm-bindgen/tree/main/crates/macro-support |
 | `wasm-bindgen-shared` | 0.2.129 | MIT OR Apache-2.0 | https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/shared |
 | `wasm-streams` | 0.5.0 | MIT OR Apache-2.0 | https://github.com/MattiasBuelens/wasm-streams/ |
+| `wayland-backend` | 0.3.17 | MIT | https://github.com/smithay/wayland-rs |
+| `wayland-client` | 0.31.15 | MIT | https://github.com/smithay/wayland-rs |
+| `wayland-protocols` | 0.32.13 | MIT | https://github.com/smithay/wayland-rs |
+| `wayland-protocols-wlr` | 0.3.12 | MIT | https://github.com/smithay/wayland-rs |
+| `wayland-scanner` | 0.31.11 | MIT | https://github.com/smithay/wayland-rs |
+| `wayland-sys` | 0.31.11 | MIT | https://github.com/smithay/wayland-rs |
 | `web_atoms` | 0.2.6 | MIT OR Apache-2.0 | https://github.com/servo/html5ever |
 | `web-sys` | 0.3.106 | MIT OR Apache-2.0 | https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/web-sys |
 | `web-time` | 1.1.0 | MIT OR Apache-2.0 | https://github.com/daxpedda/web-time |
@@ -701,6 +830,7 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `windows-implement` | 0.60.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | `windows-interface` | 0.59.3 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | `windows-link` | 0.2.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
+| `windows-link` | 0.101.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | `windows-native-keyring-store` | 1.1.0 | MIT OR Apache-2.0 | https://github.com/open-source-cooperative/windows-native-keyring-store.git |
 | `windows-numerics` | 0.3.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | `windows-registry` | 0.6.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
@@ -709,6 +839,7 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `windows-sys` | 0.45.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | `windows-sys` | 0.52.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | `windows-sys` | 0.61.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
+| `windows-sys` | 0.101.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | `windows-targets` | 0.42.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | `windows-targets` | 0.52.6 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | `windows-threading` | 0.2.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
@@ -718,43 +849,49 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `winnow` | 1.0.4 | MIT | https://github.com/winnow-rs/winnow |
 | `winreg` | 0.56.0 | MIT | https://github.com/gentoo90/winreg-rs |
 | `wit-bindgen` | 0.57.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | https://github.com/bytecodealliance/wit-bindgen |
+| `wl-clipboard-rs` | 0.9.5 | MIT OR Apache-2.0 | https://github.com/YaLTeR/wl-clipboard-rs |
 | `writeable` | 0.6.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | `wry` | 0.57.1 | Apache-2.0 OR MIT | https://github.com/tauri-apps/wry |
 | `x11` | 2.21.0 | MIT | https://github.com/AltF02/x11-rs.git |
 | `x11-dl` | 2.21.0 | MIT | https://github.com/AltF02/x11-rs.git |
+| `x11rb` | 0.13.2 | MIT OR Apache-2.0 | https://github.com/psychon/x11rb |
+| `x11rb-protocol` | 0.13.2 | MIT OR Apache-2.0 | https://github.com/psychon/x11rb |
 | `x509-parser` | 0.18.1 | MIT OR Apache-2.0 | https://github.com/rusticata/x509-parser.git |
 | `xattr` | 1.7.0 | MIT OR Apache-2.0 | https://github.com/Stebalien/xattr |
 | `yasna` | 0.6.0 | MIT OR Apache-2.0 | https://github.com/qnighy/yasna.rs |
 | `yoke` | 0.8.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | `yoke-derive` | 0.8.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | `zbus` | 5.19.0 | MIT | https://github.com/z-galaxy/zbus/ |
-| `zbus` | 6.2.0 | MIT | https://github.com/z-galaxy/zbus/ |
+| `zbus` | 6.9.0 | MIT | https://github.com/z-galaxy/zbus/ |
 | `zbus_macros` | 5.19.0 | MIT | https://github.com/z-galaxy/zbus/ |
-| `zbus_macros` | 6.2.0 | MIT | https://github.com/z-galaxy/zbus/ |
+| `zbus_macros` | 6.9.0 | MIT | https://github.com/z-galaxy/zbus/ |
 | `zbus_names` | 4.3.5 | MIT | https://github.com/z-galaxy/zbus/ |
-| `zbus_utils` | 6.1.0 | MIT | https://github.com/z-galaxy/zbus/ |
+| `zbus_utils` | 6.2.0 | MIT | https://github.com/z-galaxy/zbus/ |
 | `zbus-secret-service-keyring-store` | 1.0.1 | MIT OR Apache-2.0 | https://github.com/open-source-cooperative/zbus-secret-service-keyring-store.git |
-| `zcheapstr` | 1.2.0 | MIT | https://github.com/z-galaxy/zcheapstr/ |
+| `zcheapstr` | 1.4.0 | MIT | https://github.com/z-galaxy/zcheapstr/ |
 | `zerocopy` | 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT | https://github.com/google/zerocopy |
 | `zerocopy-derive` | 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT | https://github.com/google/zerocopy |
 | `zerofrom` | 0.1.8 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | `zerofrom-derive` | 0.1.8 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | `zeroize` | 1.9.1 | Apache-2.0 OR MIT | https://github.com/RustCrypto/utils |
+| `zeroize_derive` | 1.5.0 | Apache-2.0 OR MIT | https://github.com/RustCrypto/utils |
 | `zerotrie` | 0.2.5 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | `zerovec` | 0.11.9 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | `zerovec-derive` | 0.11.7 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | `zip` | 9.1.3 | MIT | https://github.com/zip-rs/zip2 |
 | `zlib-rs` | 0.6.8 | Zlib | https://github.com/trifectatechfoundation/zlib-rs |
 | `zmij` | 1.0.23 | MIT | https://github.com/dtolnay/zmij |
+| `zocket` | 0.2.2 | MIT | https://github.com/z-galaxy/zocket |
 | `zopfli` | 0.8.4 | Apache-2.0 | https://github.com/zopfli-rs/zopfli |
-| `zruntime` | 0.2.1 | MIT | https://github.com/z-galaxy/zruntime |
+| `zoter` | 0.3.0 | MIT | https://github.com/z-galaxy/zoter |
+| `zruntime` | 0.2.5 | MIT | https://github.com/z-galaxy/zruntime |
 | `zune-core` | 0.5.3 | MIT OR Apache-2.0 OR Zlib | https://github.com/etemesi254/zune-image |
 | `zune-jpeg` | 0.5.15 | MIT OR Apache-2.0 OR Zlib | https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg |
 | `zvariant` | 5.15.1 | MIT | https://github.com/z-galaxy/zbus/ |
 | `zvariant_derive` | 5.15.1 | MIT | https://github.com/z-galaxy/zbus/ |
 | `zvariant_utils` | 4.2.0 | MIT | https://github.com/z-galaxy/zbus/ |
 
-## JavaScript components (24)
+## JavaScript components (27)
 
 | Component | Version | License | Source |
 |---|---|---|---|
@@ -780,5 +917,8 @@ Not shipped in the installer: they are downloaded separately from Settings > Add
 | `locate-character` | 3.0.0 | MIT | https://gitlab.com/Rich-Harris/locate-character#README |
 | `m3-svelte` | 7.2.1 | Apache-2.0 OR GPL-3.0-only | https://github.com/KTibow/m3-svelte |
 | `magic-string` | 0.30.21 | MIT | https://github.com/Rich-Harris/magic-string#readme |
+| `structured-clone-es` | 1.0.0 | ISC | https://github.com/antfu/structured-clone-es#readme |
 | `svelte` | 5.57.3 | MIT | https://svelte.dev |
+| `three` | 0.188.0 | MIT | https://threejs.org/ |
+| `vexflow` | 5.12.0 | MIT | https://vexflow.com/ |
 | `zimmerframe` | 1.1.5 | MIT | https://github.com/sveltejs/zimmerframe#readme |

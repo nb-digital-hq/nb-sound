@@ -14,6 +14,7 @@
   import { favoritas } from '#lib/core/acciones.svelte.ts';
   import { dejarMinirreproductor, urlPortada } from '#lib/core/ipc/index.ts';
   import { formatoTiempo, reproductor } from '#lib/core/reproductor.svelte.ts';
+  import { textosAparte } from '#lib/i18n/aparte.ts';
   import { textos } from '#lib/i18n/index.ts';
   import Icon from '#lib/ui/Icon.svelte';
 
@@ -57,8 +58,8 @@
       <button
         type="button"
         class="accion"
-        aria-label={t.volverDeMini}
-        title={t.volverDeMini}
+        aria-label={textosAparte.mini.volverDeMini}
+        title={textosAparte.mini.volverDeMini}
         onclick={() => void dejarMinirreproductor(true)}
       >
         <Icon nombre="expandir" tamano={16} />
@@ -66,8 +67,8 @@
       <button
         type="button"
         class="accion"
-        aria-label={t.cerrarMini}
-        title={t.cerrarMini}
+        aria-label={textosAparte.mini.cerrarMini}
+        title={textosAparte.mini.cerrarMini}
         onclick={() => void dejarMinirreproductor(false)}
       >
         <Icon nombre="cerrar" tamano={16} />

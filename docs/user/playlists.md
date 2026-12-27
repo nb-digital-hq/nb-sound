@@ -4,10 +4,10 @@
 
 ## La pantalla
 
-* **Arriba:** nueva playlist, nueva inteligente y **Crear para mí**.
-* **Filtros:** búsqueda, categoría (todo, Me gusta, creadas por mí, creadas para ti, This is…, sistema) y orden, y
+- **Arriba:** nueva playlist, nueva inteligente y **Crear para mí**.
+- **Filtros:** búsqueda, categoría (todo, Me gusta, creadas por mí, creadas para ti, This is…, sistema) y orden, y
   cuatro tamaños de vista.
-* **El panel de la derecha** enseña la elegida: su mosaico, su tipo, su nombre, cuántas canciones y cuánto dura, y la
+- **El panel de la derecha** enseña la elegida: su mosaico, su tipo, su nombre, cuántas canciones y cuánto dura, y la
   lista de sus canciones. Un clic elige; otro, o "Abrir", la abre.
 
 ## Una playlist abierta

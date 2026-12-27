@@ -44,6 +44,8 @@
      * reproducir y el ecualizador van sobre la portada.
      */
     numerada?: boolean;
+    /** Un rótulo junto al título, como «Original» entre sus versiones. */
+    insignia?: string;
   }
 
   let {
@@ -55,7 +57,8 @@
     onreproducir,
     oncambiada,
     extra = [],
-    numerada = contexto === 'album' || contexto === 'playlist'
+    numerada = contexto === 'album' || contexto === 'playlist',
+    insignia = ''
   }: Props = $props();
 
   const t = textos.biblioteca;
@@ -81,6 +84,7 @@
     menuPlaylists?.hidePopover();
   }
 
+  let creditos = $state(false);
   let editando = $state(false);
   let borrando = $state(false);
   let completando = $state(false);
@@ -109,6 +113,17 @@
   const acciones = $derived<Accion[]>([
     { texto: t.reproducirDespues, icono: 'siguiente', accion: () => encolar([pista.id], true) },
     { texto: t.anadirACola, icono: 'cola', accion: () => encolar([pista.id], false) },
+    {
+      texto: t.crearVersion,
+      icono: 'ecualizador',
+      accion: () => goto(`/estudio?pista=${pista.id}`)
+    },
+    {
+      texto: t.verAcordes,
+      icono: 'partitura',
+      accion: () => goto(`/musico?pista=${pista.id}`)
+    },
+    { texto: t.verCreditos, icono: 'artista', accion: () => (creditos = true) },
     ...extra,
     ...(pista.albumId !== null && contexto !== 'album'
       ? [
@@ -227,6 +242,7 @@
   <span class="datos">
     <span class="titulo" title={pista.titulo}>
       {pista.titulo}
+      {#if insignia}<span class="insignia">{insignia}</span>{/if}
       {#if !pista.verificada}<span class="insignia">{t.sinVerificarInsignia}</span>{/if}
     </span>
     {#if completando || resultado}
@@ -276,6 +292,11 @@
 
     <MenuAcciones {acciones} etiqueta={t.masAcciones} tamano="fila" />
 
+    {#if creditos}
+      {#await import('../creditos/CajonCreditos.svelte') then m}
+        <m.default {pista} oncerrar={() => (creditos = false)} />
+      {/await}
+    {/if}
     {#if editando}
       {#await import('../edicion/DialogoEditar.svelte') then m}
         <m.default

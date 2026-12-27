@@ -245,6 +245,7 @@ mod tests {
             duracion_seg: 0.0,
             indice_cola: None,
             cola: Vec::new(),
+            cola_fiesta: Vec::new(),
             aleatorio: false,
             repeticion: "ninguno".into(),
             volumen: 1.0,
@@ -259,6 +260,11 @@ mod tests {
             dj: None,
             ciego: false,
             mashup_id: None,
+            radio: None,
+            concierto: None,
+            tono: None,
+            bucle: None,
+            sueno: None,
         }
     }
 

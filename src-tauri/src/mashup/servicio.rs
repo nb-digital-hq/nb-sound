@@ -1176,10 +1176,10 @@ impl Trabajo<'_> {
             let _ = karaoke::completar_desde_stems(
                 &self.s.db,
                 &self.s.rutas,
-                pista.id,
-                Some(&pista.sha),
+                (pista.id, Some(&pista.sha)),
                 (&izq, &der),
                 (&voz.0, &voz.1),
+                None,
             );
         }
         let mono: Vec<f32> = voz

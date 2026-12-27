@@ -64,6 +64,12 @@ pub enum Orden {
         ficha: u64,
         filtro: Option<Arc<[(u32, u32)]>>,
     },
+    /// Repetir un tramo de la pista que suena (inicio y fin en segundos), sin
+    /// hueco: al llegar al fin se vuelve al inicio al leer. `None` lo quita.
+    Bucle {
+        ficha: u64,
+        tramo: Option<(f64, f64)>,
+    },
 }
 
 struct Abierta {
@@ -72,6 +78,8 @@ struct Abierta {
     instrumental: Option<Instrumental>,
     frame: u64,
     intervalos: Option<Arc<Intervalos>>,
+    /// El tramo que se repite, en frames del original.
+    bucle: Option<(u64, u64)>,
 }
 
 /// Lee el instrumental en la cuadrícula de frames del original. Conserva una
@@ -160,7 +168,20 @@ fn abrir(pista: PistaEnCola, eventos: &Sender<EventoMotor>) -> Option<Abierta> {
         instrumental,
         frame: 0,
         intervalos,
+        bucle: None,
     })
+}
+
+/// Un tramo en segundos, en frames de una pista a `tasa`. Al menos medio segundo:
+/// un bucle más corto es un zumbido.
+#[must_use]
+pub fn tramo_en_frames(tramo: (f64, f64), tasa: u32) -> Option<(u64, u64)> {
+    let (a, b) = tramo;
+    if !(a.is_finite() && b.is_finite()) || a < 0.0 || b - a < 0.5 {
+        return None;
+    }
+    let t = f64::from(tasa);
+    Some(((a * t) as u64, (b * t) as u64))
 }
 
 pub struct Alimentador {
@@ -184,7 +205,12 @@ impl Alimentador {
     /// Lee el siguiente bloque de la pista abierta. `None` si se acabó.
     fn leer(&self, abierta: &mut Abierta, generacion: u64) -> Option<Bloque> {
         let mut original = self.vector();
-        let leidos = match abierta.original.leer(&mut original, FRAMES_POR_BLOQUE) {
+        let tope = match abierta.bucle {
+            Some((_, fin)) if abierta.frame < fin => usize::try_from(fin - abierta.frame)
+                .map_or(FRAMES_POR_BLOQUE, |n| n.min(FRAMES_POR_BLOQUE)),
+            _ => FRAMES_POR_BLOQUE,
+        };
+        let leidos = match abierta.original.leer(&mut original, tope) {
             Ok(n) => n,
             Err(error) => {
                 let _ = self.eventos.send(EventoMotor::PistaIlegible {
@@ -216,6 +242,16 @@ impl Alimentador {
             fin: false,
         };
         abierta.frame += leidos as u64;
+        if let Some((inicio, fin)) = abierta.bucle {
+            if abierta.frame >= fin {
+                if let Ok(f) = abierta.original.buscar_frame(inicio) {
+                    abierta.frame = f;
+                    if let Some(i) = abierta.instrumental.as_mut() {
+                        let _ = i.buscar_frame(f);
+                    }
+                }
+            }
+        }
         Some(bloque)
     }
 
@@ -328,6 +364,11 @@ impl Alimentador {
                                 a.pista.filtro = filtro;
                             }
                             retener(&actual);
+                        }
+                        Orden::Bucle { ficha, tramo } => {
+                            if let Some(a) = actual.as_mut().filter(|a| a.pista.ficha == ficha) {
+                                a.bucle = tramo.and_then(|t| tramo_en_frames(t, a.original.tasa));
+                            }
                         }
                         Orden::Detener { generacion: g } => {
                             generacion = g;

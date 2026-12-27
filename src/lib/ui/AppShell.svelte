@@ -15,8 +15,10 @@
 
   import { accionDeTecla, esCampoDeTexto } from '#lib/core/atajos.ts';
   import { aparienciaActual } from '#lib/core/apariencia.svelte.ts';
+  import { sitioDeLaBarra } from '#lib/core/barraPropia.svelte.ts';
   import {
     abrirMinirreproductor,
+    escuchar,
     sorprendeme,
     ubicacionMusica,
     type UbicacionMusica
@@ -49,38 +51,12 @@
   // Abierta sobre otra vista, que queda montada debajo (ver `rutaVisible`); la
   // ruta propia /reproduciendo solo se usa si se entra directamente.
   const superpuesta = $derived(enReproduciendo && page.route.id !== '/reproduciendo');
-  let reconstruyendoSuperpuesta = $state(false);
+  // Al volver a la ventana con la reproducción abierta no se oculta la vista un
+  // fotograma para que WebKit rehaga sus capas: ese repintado se veía como un
+  // parpadeo de la letra cada vez que se volvía a ella.
 
-  $effect(() => {
-    if (!superpuesta) return;
-    let marco: number | undefined;
-
-    function reconstruirSuperpuesta() {
-      if (document.visibilityState !== 'visible' || marco !== undefined) return;
-      marco = requestAnimationFrame(() => {
-        if (document.visibilityState !== 'visible') {
-          marco = undefined;
-          return;
-        }
-        // Deja un fotograma para descartar las capas descendientes de WebKit
-        // sin desmontar la vista ni reiniciar el desplazamiento de las letras.
-        reconstruyendoSuperpuesta = true;
-        marco = requestAnimationFrame(() => {
-          reconstruyendoSuperpuesta = false;
-          marco = undefined;
-        });
-      });
-    }
-
-    window.addEventListener('focus', reconstruirSuperpuesta);
-    document.addEventListener('visibilitychange', reconstruirSuperpuesta);
-    return () => {
-      window.removeEventListener('focus', reconstruirSuperpuesta);
-      document.removeEventListener('visibilitychange', reconstruirSuperpuesta);
-      if (marco !== undefined) cancelAnimationFrame(marco);
-      reconstruyendoSuperpuesta = false;
-    };
-  });
+  // La reproducción ampliada es de la biblioteca: con ella abierta manda su barra.
+  const propia = $derived(enReproduciendo ? null : sitioDeLaBarra.puesta);
 
   // Las vistas fijadas desplazan sus columnas por separado: Ajustes, para que el
   // índice de secciones no comparta desplazamiento con la sección abierta.
@@ -110,6 +86,15 @@
   // la pantalla guardada y se guardaba una vacía.
   const enInicio = (ruta: string) => ruta === '' || ruta === '/';
 
+  // El locutor del DJ Privado (1.1) presenta y cierra las sesiones: se mira en
+  // cada instantánea con una sesión sonando, y su módulo solo se carga entonces.
+  $effect(() => {
+    const i = reproductor.instantanea;
+    if (!i.dj) return;
+    void i.posicionSeg;
+    void import('#lib/core/locutorDj.svelte.ts').then((m) => m.locutorDj.vigilar());
+  });
+
   $effect(() => {
     const ruta = (page.url.pathname || '/') + page.url.search;
     try {
@@ -121,10 +106,16 @@
 
   onMount(() => {
     if (rutaGuardada && !enInicio(rutaGuardada) && enInicio(page.url.pathname)) {
-      void goto(rutaGuardada, { replaceState: true });
+      void goto(rutaGuardada, { replace: true });
     }
     void reproductor.arrancar();
     void pantalla.sincronizar();
+    // NB Hub abre una vista desde su tablero o Spotlight NB (ADR-023).
+    void escuchar<string>('suite:abrir', (ruta) => {
+      const pista = /^pista\/(\d+)$/.exec(ruta);
+      if (pista) void reproductor.orden({ tipo: 'reproducirPista', id: Number(pista[1]) });
+      else if (ruta === 'radio') void goto('/radio');
+    });
     // Si el teléfono arranca solo y el cortafuegos lo bloquea, se dice al abrir:
     // quien nunca entra en Dispositivos no lo vería, y parecería roto.
     void telefonos.arrancar().then(async () => {
@@ -160,7 +151,7 @@
     const i = reproductor.instantanea;
     const r = reproductor;
     const acciones: Record<typeof accion, () => unknown> = {
-      pausarReanudar: r.pausarReanudar,
+      pausarReanudar: propia ? propia.pausar : r.pausarReanudar,
       retroceder: () => r.buscar(Math.max(0, r.posicion - 10)),
       avanzar: () => r.buscar(r.posicion + 10),
       anterior: r.anterior,
@@ -266,16 +257,15 @@
     </main>
   </div>
   {#if superpuesta}
-    <div
-      class="contenido en-reproduciendo superpuesta"
-      class:suspendida={reconstruyendoSuperpuesta}
-    >
+    <div class="contenido en-reproduciendo superpuesta">
       {#await import('./reproduciendo/VistaReproduciendo.svelte') then m}
         <m.default />
       {/await}
     </div>
   {/if}
-  <div class="reproductor"><BarraReproduccion /></div>
+  <!-- La de siempre sigue montada debajo: vuelve tal como estaba. -->
+  <div class="reproductor" class:tapado={propia} inert={propia !== null}><BarraReproduccion /></div>
+  {#if propia}<div class="reproductor"><propia.componente /></div>{/if}
 </div>
 {#if importacion.arrastrando}
   {#await import('./importacion/CapaArrastre.svelte') then m}
@@ -391,6 +381,10 @@
   .reproductor {
     grid-area: reproductor;
     min-width: 0;
+  }
+
+  .reproductor.tapado {
+    visibility: hidden;
   }
 
   .carcasa.ocultar-controles .reproductor {

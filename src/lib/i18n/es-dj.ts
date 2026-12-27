@@ -73,6 +73,7 @@ export const esDj = {
     descartarNombre: 'Cancelar',
     renombrado: 'Nombre guardado.',
     aBiblioteca: 'Añadir a la biblioteca',
+    enEstudio: 'Abrir en Estudio',
     enBiblioteca: 'En tu biblioteca',
     anadido: 'Añadido a tu biblioteca como canción de DJ MashUps.',
     conLetra: 'Con su letra sincronizada, compuesta de las canciones que cantan.',

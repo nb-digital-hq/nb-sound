@@ -4,42 +4,46 @@
 
 ## Dónde vive cada cosa
 
-| Qué | Linux | Windows | macOS |
-|---|---|---|---|
-| Datos | `$XDG_DATA_HOME/nb-sound` (`~/.local/share/nb-sound`) | `%APPDATA%\NB Sound` | `~/Library/Application Support/NB Sound` |
-| Caché | `$XDG_CACHE_HOME/nb-sound` (`~/.cache/nb-sound`) | `%LOCALAPPDATA%\NB Sound\Cache` | `~/Library/Caches/NB Sound` |
+| Qué   | Linux                                                 | Windows                         | macOS                                    |
+| ----- | ----------------------------------------------------- | ------------------------------- | ---------------------------------------- |
+| Datos | `$XDG_DATA_HOME/nb-sound` (`~/.local/share/nb-sound`) | `%APPDATA%\NB Sound`            | `~/Library/Application Support/NB Sound` |
+| Caché | `$XDG_CACHE_HOME/nb-sound` (`~/.cache/nb-sound`)      | `%LOCALAPPDATA%\NB Sound\Cache` | `~/Library/Caches/NB Sound`              |
 
 Dentro de los datos:
 
-| Ruta | Contenido | ¿Se puede rehacer? |
-|---|---|---|
-| `nb-sound.sqlite` | La base: biblioteca, playlists, historial, preferencias, sincronización, DJ, mashups | No |
-| `nb-sound.sqlite.v<N>.respaldo` | La base antes de aplicar la migración `N` | — |
-| `portadas/` | Portadas e imágenes de artista originales | No: algunas vienen de servicios que quizá ya no las den |
-| `stems/` | Instrumentales del karaoke, en FLAC | Sí, con el agregado |
-| `mashups/` | Los mashups creados; en `mashups/biblioteca/`, el FLAC de los que se añadieron a la biblioteca | No: son de la persona |
-| `actuaciones/` | La actuación renderizada de cada playlist del DJ Privado, para el teléfono | Sí, desde la sesión y su partitura |
-| `agregados/` | Los modelos instalados | Sí, se descargan otra vez |
-| `por-revisar/` | Los archivos que esperan una decisión | No |
-| `movil/` | El certificado y la clave del servidor móvil | No: cambiarlos obliga a emparejar otra vez |
-| `perfil/` | La foto de perfil | No |
-| `registros/` | El registro local, redactado | — |
-| `ventana.json` | Tamaño, posición, maximizado y pantalla completa de la ventana principal | Sí: sin él, la ventana abre con el tamaño de fábrica |
-| `autorizaciones-hub.sqlite3` | Las autorizaciones de NB Hub ([ADR-017](../adr/017-hub-persistent-authorization.md)) | No; queda fuera de la copia a propósito |
+| Ruta                            | Contenido                                                                                      | ¿Se puede rehacer?                                      |
+| ------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `nb-sound.sqlite`               | La base: biblioteca, playlists, historial, preferencias, sincronización, DJ, mashups           | No                                                      |
+| `nb-sound.sqlite.v<N>.respaldo` | La base antes de aplicar la migración `N`                                                      | —                                                       |
+| `portadas/`                     | Portadas e imágenes de artista originales                                                      | No: algunas vienen de servicios que quizá ya no las den |
+| `stems/`                        | Instrumentales del karaoke, en FLAC                                                            | Sí, con el agregado                                     |
+| `mashups/`                      | Los mashups creados; en `mashups/biblioteca/`, el FLAC de los que se añadieron a la biblioteca | No: son de la persona                                   |
+| `estudio/`                      | El FLAC de las versiones creadas en Estudio ([ADR-025](../adr/025-studio.md))                  | No: son de la persona                                   |
+| `actuaciones/`                  | La actuación renderizada de cada playlist del DJ Privado, para el teléfono                     | Sí, desde la sesión y su partitura                      |
+| `agregados/`                    | Los modelos instalados                                                                         | Sí, se descargan otra vez                               |
+| `por-revisar/`                  | Los archivos que esperan una decisión                                                          | No                                                      |
+| `movil/`                        | El certificado y la clave del servidor móvil                                                   | No: cambiarlos obliga a emparejar otra vez              |
+| `perfil/`                       | La foto de perfil                                                                              | No                                                      |
+| `registros/`                    | El registro local, redactado                                                                   | —                                                       |
+| `ventana.json`                  | Tamaño, posición, maximizado y pantalla completa de la ventana principal                       | Sí: sin él, la ventana abre con el tamaño de fábrica    |
+| `autorizaciones-hub.sqlite3`    | Las autorizaciones de NB Hub ([ADR-017](../adr/017-hub-persistent-authorization.md))           | No; queda fuera de la copia a propósito                 |
 
 En el almacenamiento del webview, que es de este equipo y no viaja en la copia: la última ruta (`ns:ultima-ruta`),
 el estado de cada vista (`ns:estado-vistas`: pestañas, órdenes, filtros, la sección de Ajustes y el periodo de Tu
 música; nunca las búsquedas escritas) y el desplazamiento de hasta 60 vistas (`ns:desplazamiento`, solo píxeles).
 
-En la caché: las miniaturas de las portadas y los stems de los mashups (`stems-mashup/`), con su propio tope. Ajustes,
+En la caché: `versos.sqlite`, el índice de las letras por verso y por significado
+([ADR-024](../adr/024-lyrics-search.md)), que se rehace solo; `musico/`, los acordes y notas de cada canción del Modo músico
+([ADR-026](../adr/026-musician-mode.md)); `concierto/`, el guion de cada canción para el concierto
+([ADR-027](../adr/027-virtual-concert.md)); las miniaturas de las portadas y los stems de los mashups (`stems-mashup/`), con su propio tope. Ajustes,
 Almacenamiento, enseña lo que ocupa cada categoría y deja liberar lo que se puede rehacer.
 
 ## La base
 
-* SQLite con `rusqlite` (`bundled`) y un pool `r2d2`; WAL, `busy_timeout` y claves foráneas activas.
-* Toda escritura abre `BEGIN IMMEDIATE` (`db::transaccion_de_escritura`, `check-transacciones`).
-* Las tablas son `STRICT`. Las búsquedas usan FTS5 (títulos, artistas, álbumes y letras).
-* Las rutas de las canciones se guardan **relativas a la carpeta de la música**: mover la carpeta entera no rompe
+- SQLite con `rusqlite` (`bundled`) y un pool `r2d2`; WAL, `busy_timeout` y claves foráneas activas.
+- Toda escritura abre `BEGIN IMMEDIATE` (`db::transaccion_de_escritura`, `check-transacciones`).
+- Las tablas son `STRICT`. Las búsquedas usan FTS5 (títulos, artistas, álbumes y letras).
+- Las rutas de las canciones se guardan **relativas a la carpeta de la música**: mover la carpeta entera no rompe
   nada, y si al abrir ya no tiene la música, NB Sound la busca en la misma ruta bajo la carpeta personal actual y en
   la carpeta de música del sistema, y la adopta solo si encuentra la gran mayoría de las canciones.
 
@@ -48,23 +52,33 @@ Almacenamiento, enseña lo que ocupa cada categoría y deja liberar lo que se pu
 Embebidas en el binario desde `src-tauri/migrations/` y aplicadas en orden al abrir, cada una con un respaldo previo.
 Una base de una versión más nueva no se abre con una más antigua.
 
-| Versión | Contenido |
-|---|---|
-| V1 | Instalación: el identificador persistente de la instalación |
-| V2 | Catálogo: portadas, artistas, álbumes, pistas, letras, importaciones, Por revisar y correcciones |
-| V3 | Uso: playlists, historial, cola, estado del reproductor y preferencias |
-| V4 | Análisis: rasgos básicos, análisis profundo y etiquetas de ambiente |
-| V5 | Sincronización con el teléfono: versión, tumbas, dispositivos y transferencias de instrumentales |
-| V6 | Karaoke y DJ: instrumentales, sesiones, sus pistas, eventos, preferencias y la sesión en curso |
-| V7 | Búsqueda de texto completo (FTS5) |
-| V8 | Sonoridad y el campo `verificada` |
-| V9 | La cola de importación pendiente |
-| V10 | Forma de onda |
-| V11 | Lo que se completa en segundo plano |
-| V12 | Revisión de recursos compartidos con NB Hub |
-| V13 | DJ Mashups: estructura de las pistas, mashups y sus canciones |
-| V14 | Interpretación musical: el tempo con su incertidumbre; mashups con ciclo de vida recuperable (`interrumpida`, ejecución, etapa y fracción), título propio, letra compuesta y su pista en la biblioteca; sesiones del DJ con título, descripción y revisión; la partitura de cada transición; playlists del DJ protegidas por disparadores; la cola de reparación de sesiones; las actuaciones para el teléfono; las letras que cambian suben la versión de su pista |
-| V15 | Inteligencia lírica ([ADR-020](../adr/020-lyrics-intelligence-safe-mode.md)): `letras_tiempos`, la letra preparada por línea o palabra con su origen, modelo, versión del análisis, marca de corregida e identidad temporal (la duración); `letras_preparacion`, la cola persistente de preparación. Preparar o borrar una letra sube la versión de su pista |
+| Versión | Contenido                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| V1      | Instalación: el identificador persistente de la instalación                                                                                                                                                                                                                                                                                                                                                                                                         |
+| V2      | Catálogo: portadas, artistas, álbumes, pistas, letras, importaciones, Por revisar y correcciones                                                                                                                                                                                                                                                                                                                                                                    |
+| V3      | Uso: playlists, historial, cola, estado del reproductor y preferencias                                                                                                                                                                                                                                                                                                                                                                                              |
+| V4      | Análisis: rasgos básicos, análisis profundo y etiquetas de ambiente                                                                                                                                                                                                                                                                                                                                                                                                 |
+| V5      | Sincronización con el teléfono: versión, tumbas, dispositivos y transferencias de instrumentales                                                                                                                                                                                                                                                                                                                                                                    |
+| V6      | Karaoke y DJ: instrumentales, sesiones, sus pistas, eventos, preferencias y la sesión en curso                                                                                                                                                                                                                                                                                                                                                                      |
+| V7      | Búsqueda de texto completo (FTS5)                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| V8      | Sonoridad y el campo `verificada`                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| V9      | La cola de importación pendiente                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| V10     | Forma de onda                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| V11     | Lo que se completa en segundo plano                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| V12     | Revisión de recursos compartidos con NB Hub                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| V13     | DJ Mashups: estructura de las pistas, mashups y sus canciones                                                                                                                                                                                                                                                                                                                                                                                                       |
+| V14     | Interpretación musical: el tempo con su incertidumbre; mashups con ciclo de vida recuperable (`interrumpida`, ejecución, etapa y fracción), título propio, letra compuesta y su pista en la biblioteca; sesiones del DJ con título, descripción y revisión; la partitura de cada transición; playlists del DJ protegidas por disparadores; la cola de reparación de sesiones; las actuaciones para el teléfono; las letras que cambian suben la versión de su pista |
+| V15     | Inteligencia lírica ([ADR-020](../adr/020-lyrics-intelligence-safe-mode.md)): `letras_tiempos`, la letra preparada por línea o palabra con su origen, modelo, versión del análisis, marca de corregida e identidad temporal (la duración); `letras_preparacion`, la cola persistente de preparación. Preparar o borrar una letra sube la versión de su pista                                                                                                        |
+| V16     | La radio ([ADR-021](../adr/021-radio.md)): las emisoras propias, su programación opcional y lo que se guardó de ellas                                                                                                                                                                                                                                                                                                                                               |
+| V17     | `letras_traducciones`, para el modo bilingüe. Ya no se escribe y se conserva por compatibilidad: la traducción vive en `traducciones` (V24)                                                                                                                                                                                                                                                                                                                         |
+| V18     | Studio ([ADR-025](../adr/025-studio.md)): `versiones`, la cola y el vínculo de cada versión con su original y su receta; `estudio_guardados`, los sonidos y estilos propios; `estudio_reglas`, qué sonido va con cada salida o género                                                                                                                                                                                                                               |
+| V19     | Modo músico ([ADR-026](../adr/026-musician-mode.md)): `musico_correcciones`, lo que la persona corrige de cada canción; `musico_cola`, las que esperan                                                                                                                                                                                                                                                                                                              |
+| V20     | Concierto ([ADR-027](../adr/027-virtual-concert.md)): `concierto_bandas`, la banda que la persona vistió para cada artista                                                                                                                                                                                                                                                                                                                                          |
+| V21     | Estudio: el estado `oculta` de una pista, para las versiones que solo se ven allí, y `estudio_salidas`, las salidas de sonido ya usadas (las 50 últimas)                                                                                                                                                                                                                                                                                                            |
+| V22     | Créditos y quién canta ([ADR-028](../adr/028-credits-and-voices.md)): `creditos`, quién hizo cada canción; `creditos_busqueda`, cuándo se preguntó y si la persona los corrigió; `quien_canta`, las personas y las partes que canta cada una, con su origen y su confianza                                                                                                                                                                                          |
+| V23     | `concierto_rostros` ([ADR-027](../adr/027-virtual-concert.md)): los rasgos del vestuario de cada cantante, leídos de una foto, y el cuerpo que declara su ficha. Nunca la foto. Se rehace sola                                                                                                                                                                                                                                                                      |
+| V24     | `traducciones`, cada letra en cada idioma, con su traductor y la huella de la letra de la que salió: si la letra cambia, se rehace. Las que había en la caché se recogen al arrancar. `cola_de_letra`, lo pendiente de traducir y de averiguar quién canta, que sigue tras cerrar                                                                                                                                                                                   |
+| V25 | Quita la foto y los rasgos que un servicio le puso a «Desconocido» y a «Varios artistas», que no son nadie: las canciones sin artista van juntas bajo ese nombre |
 
 ## La copia de seguridad
 

@@ -96,6 +96,7 @@ export type {
   PistaResumen,
   PlaylistResumen,
   PoliticaDeRed,
+  Preparado,
   PreseleccionEcualizador,
   ProgresoImportacion,
   ProveedorIa,
@@ -633,4 +634,9 @@ export function porRevisarDescartar(ids: number[]): Promise<void> {
 
 export function porRevisarReintentar(id: number): Promise<void> {
   return call<void>('por_revisar_reintentar', { id });
+}
+
+/** La entrada o el cierre hablado de una sesión del DJ (1.1); `false` sin voz instalada. */
+export function djLocutor(sesionId: number, cierre: boolean): Promise<boolean> {
+  return call<boolean>('dj_locutor', { sesionId, cierre });
 }

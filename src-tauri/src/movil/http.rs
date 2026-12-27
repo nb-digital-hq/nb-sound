@@ -45,6 +45,7 @@ pub fn rutas(ctx: Arc<Contexto>) -> Router {
         .route("/api/v1/track/{id}/lyrics", get(letras))
         .route("/api/v1/asset/{tipo}/{id}", get(imagen))
         .route("/api/v1/history", post(historial))
+        .route("/api/v1/radio/stations", get(emisoras))
         .route("/api/v1/control", get(control::abrir))
         .fallback(no_existe)
         .layer(axum::middleware::from_fn_with_state(
@@ -304,7 +305,7 @@ async fn manifiesto(
     let db = ctx.db.clone();
     let resultado = bloqueo(move || {
         let conn = db.conexion()?;
-        let m = manifiesto::construir(
+        let mut m = manifiesto::construir(
             &conn,
             since,
             d.seleccion.as_ref(),
@@ -312,6 +313,7 @@ async fn manifiesto(
             repositorio::ahora(),
         )?;
         drop(conn);
+        m.radio = crate::radio::emisoras::resumen_movil(&db).ok();
         // El avance se guarda solo cuando el teléfono terminó de paginar: un delta a
         // medias no es estar al día.
         if !m.has_more {
@@ -468,23 +470,44 @@ async fn letras(State(ctx): State<Arc<Contexto>>, Path(id): Path<String>) -> Res
     let Some(id) = id_de(&id).filter(|i| *i != 0) else {
         return error(StatusCode::BAD_REQUEST, "id_invalido");
     };
-    let db = ctx.db.clone();
+    let (db, rutas) = (ctx.db.clone(), ctx.rutas.clone());
     let r = bloqueo(move || {
+        let tiempos = repositorio::letra_con_tiempos(&db, id)?;
+        let textos = tiempos.as_ref().map(|t| {
+            t.lineas
+                .iter()
+                .map(|l| {
+                    l.get(2)
+                        .and_then(serde_json::Value::as_array)
+                        .map(|ps| {
+                            ps.iter()
+                                .filter_map(|p| p.get(0).and_then(serde_json::Value::as_str))
+                                .collect::<Vec<_>>()
+                                .join(" ")
+                        })
+                        .unwrap_or_default()
+                })
+                .collect::<Vec<_>>()
+        });
+        let bilingue = crate::letras::bilingue(&db, &rutas, id, textos)?;
         Ok::<_, crate::error::NsError>((
             repositorio::letras(&db, id)?,
-            repositorio::letra_con_tiempos(&db, id)?,
+            tiempos,
             repositorio::es_instrumental(&db, id)?,
+            bilingue,
         ))
     })
     .await;
     match r {
-        Ok(((s, p), None, false)) if s.is_empty() && p.is_empty() => {
+        Ok(((s, p), None, false, _)) if s.is_empty() && p.is_empty() => {
             error(StatusCode::NOT_FOUND, "sin_lyrics")
         }
-        Ok(((s, p), tiempos, instrumental)) => {
+        Ok(((s, p), tiempos, instrumental, bilingue)) => {
             // `timed_lyrics` e `instrumental` son la extensión aditiva del
             // protocolo 1 (ADR-020): un cliente anterior los ignora y sigue
-            // leyendo las dos de siempre.
+            // leyendo las dos de siempre. `bilingual_source`, `romanized_lines` y
+            // `translated_lines` son la del modo bilingüe (ADR-023): una entrada por
+            // línea de la fuente indicada, en el mismo orden.
             #[derive(Serialize)]
             struct Letras {
                 synced_lyrics: String,
@@ -492,7 +515,17 @@ async fn letras(State(ctx): State<Arc<Contexto>>, Path(id): Path<String>) -> Res
                 #[serde(skip_serializing_if = "Option::is_none")]
                 timed_lyrics: Option<repositorio::LetraConTiempos>,
                 instrumental: bool,
+                #[serde(skip_serializing_if = "Option::is_none")]
+                bilingual_source: Option<&'static str>,
+                #[serde(skip_serializing_if = "Option::is_none")]
+                romanized_lines: Option<Vec<String>>,
+                #[serde(skip_serializing_if = "Option::is_none")]
+                translated_lines: Option<Vec<String>>,
             }
+            let (fuente, romanizadas, traducidas) = match bilingue {
+                Some(b) => (Some(b.fuente), b.romanizadas, b.traducidas),
+                None => (None, None, None),
+            };
             json(
                 StatusCode::OK,
                 &Letras {
@@ -500,9 +533,21 @@ async fn letras(State(ctx): State<Arc<Contexto>>, Path(id): Path<String>) -> Res
                     plain_lyrics: p,
                     timed_lyrics: tiempos,
                     instrumental,
+                    bilingual_source: fuente,
+                    romanized_lines: romanizadas,
+                    translated_lines: traducidas,
                 },
             )
         }
+        Err(_) => fallo_interno(),
+    }
+}
+
+/// Las emisoras propias del PC, resueltas para el reloj del teléfono (ADR-021, ADR-023).
+async fn emisoras(State(ctx): State<Arc<Contexto>>) -> Response {
+    let db = ctx.db.clone();
+    match bloqueo(move || crate::radio::emisoras::para_movil(&db)).await {
+        Ok(v) => json(StatusCode::OK, &v),
         Err(_) => fallo_interno(),
     }
 }

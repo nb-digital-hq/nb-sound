@@ -83,6 +83,9 @@
     margin: 0;
     padding: 0;
     border: none;
+    /* El panel entra desde fuera, y el foco va a su primer botón antes de que llegue: con
+       `hidden`, el navegador desplazaría el cajón para enseñarlo y daría un salto. */
+    overflow: clip;
     background: transparent;
     color: var(--m3c-on-surface);
   }
@@ -103,21 +106,18 @@
     border-left: 1px solid var(--m3c-outline-variant);
     background: var(--m3c-surface-container);
     box-shadow: -8px 0 32px var(--m3c-shadow);
+    /* Lo de dentro no se vuelve a medir ni a pintar mientras entra. */
+    contain: layout paint style;
     animation: entra var(--ns-duracion-media) var(--ns-curva);
   }
 
-  /*
-   * Entra animando su borde derecho, no con `transform`: con la GPU, WebKitGTK
-   * pintaba el panel en mitad de la ventana mientras duraba la animación de
-   * `translateX` dentro del `<dialog>` modal, y al acabar saltaba a la derecha.
-   * Sin GPU no pasaba, por eso no se veía en la máquina de pruebas.
-   */
+  /* Solo se mueve la capa: animar `right` recolocaba la página en cada fotograma. */
   @keyframes entra {
     from {
-      right: calc(-1 * min(92vw, 30rem));
+      transform: translateX(100%);
     }
     to {
-      right: 0;
+      transform: none;
     }
   }
 
@@ -190,7 +190,9 @@
     gap: var(--ns-espacio-4);
     min-height: 0;
     padding: var(--ns-espacio-5);
-    overflow-y: auto;
+    overflow: hidden auto;
     overscroll-behavior: contain;
+    /* Lo que llega tarde y alarga el cajón no estrecha lo que ya se ve. */
+    scrollbar-gutter: stable;
   }
 </style>

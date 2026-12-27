@@ -21,21 +21,21 @@ fiesta y la tarjeta del resumen de escucha.
 
 ## Decisión
 
-* **Español, inglés y portugués de Brasil.** El español es la fuente: la forma de los demás sale de él
+- **Español, inglés y portugués de Brasil.** El español es la fuente: la forma de los demás sale de él
   (`Forma<Textos>`), así que una clave que falte en otro idioma no compila.
-* **Cambio al momento.** Cada diccionario se registra y se lee a través de un proxy que resuelve contra el idioma en
+- **Cambio al momento.** Cada diccionario se registra y se lee a través de un proxy que resuelve contra el idioma en
   uso, que es un `$state` de Svelte: toda lectura en una plantilla queda suscrita y la interfaz se repinta sola. El
   cambio espera a tener todos los diccionarios del nuevo idioma para no enseñar una pantalla mezclada.
-* **Carga a demanda.** El español viaja en el arranque; el inglés y el portugués se cargan al elegirlos, para no
+- **Carga a demanda.** El español viaja en el arranque; el inglés y el portugués se cargan al elegirlos, para no
   pagar en cada apertura dos idiomas que la persona no usa (`check-paquete`).
-* **Sin destello al abrir.** El idioma se guarda en la caché local del webview y `+layout.ts` lo aplica antes de
+- **Sin destello al abrir.** El idioma se guarda en la caché local del webview y `+layout.ts` lo aplica antes de
   pintar; la preferencia `idioma` de la base manda cuando responde, porque es la que sobrevive a una copia de
   seguridad. La primera vez se usa el idioma del sistema si es uno de los tres, y si no, el inglés.
-* **El runtime habla el mismo idioma.** La preferencia `idioma` fija el del proceso (`idioma.rs`); al cambiarla se
+- **El runtime habla el mismo idioma.** La preferencia `idioma` fija el del proceso (`idioma.rs`); al cambiarla se
   vuelve a escribir el menú de la bandeja y se renombran las playlists que nombra NB Sound, salvo las que la persona
   editó. El teléfono recibe los nombres nuevos en la siguiente sincronización. La página del Modo fiesta habla el
   idioma del navegador de cada invitado, porque es su teléfono.
-* **Las palabras del DJ y de Buscar se entienden en los tres idiomas.** Las fichas, los ejemplos y las ideas de cada
+- **Las palabras del DJ y de Buscar se entienden en los tres idiomas.** Las fichas, los ejemplos y las ideas de cada
   diccionario los comprueba una prueba contra el motor que los interpreta.
 
 ## Consecuencias

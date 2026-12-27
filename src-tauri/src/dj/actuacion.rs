@@ -39,12 +39,16 @@ use crate::paths::Rutas;
 use crate::reproductor::persistencia as rp;
 
 /// Sube cuando cambia el render: las actuaciones de otra versión se rehacen.
-pub const VERSION: i64 = 1;
+pub const VERSION: i64 = 2;
 const TASA: u32 = 44_100;
 /// Bloques de render: unos 0,1 s.
 const BLOQUE: usize = 4096;
 /// La misma vuelta a la velocidad nominal que en el equipo (`reproductor::dj`).
 const VUELTA_A_TEMPO: f64 = 0.0015;
+/// Cada cuánto se anota por dónde va la canción mientras su velocidad no es la nominal, y
+/// cuántas anotaciones caben por canción.
+const ANOTAR_SEG: f64 = 2.0;
+const MAX_ANOTACIONES: usize = 64;
 
 /// Una canción dentro de la actuación, en segundos del audio.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -56,6 +60,36 @@ pub struct Capitulo {
     pub inicio_seg: f64,
     /// Pasa a ser la que manda (la mitad de la mezcla que la trae).
     pub manda_seg: f64,
+    /// Por dónde va la canción (segundo de la canción) en cada segundo del audio, desde que
+    /// manda: entre dos anotaciones avanza en línea recta y tras la última, a su velocidad
+    /// nominal. Con esto el teléfono sitúa la letra. Cota: [`MAX_ANOTACIONES`].
+    #[serde(default)]
+    pub mapa: Vec<(f64, f64)>,
+}
+
+/// Anota por dónde va una canción de la actuación mientras hace falta.
+#[derive(Default)]
+struct Anotador {
+    mapa: Vec<(f64, f64)>,
+    nominal: bool,
+}
+
+impl Anotador {
+    fn anotar(&mut self, audio: f64, cancion: f64, velocidad: f64) {
+        if self.nominal || self.mapa.len() >= MAX_ANOTACIONES {
+            return;
+        }
+        let nominal = (velocidad - 1.0).abs() <= 1e-6;
+        let toca = self
+            .mapa
+            .last()
+            .is_none_or(|(a, _)| nominal || audio - a >= ANOTAR_SEG);
+        if toca {
+            let ms = |x: f64| (x * 1000.0).round() / 1000.0;
+            self.mapa.push((ms(audio), ms(cancion)));
+            self.nominal = nominal;
+        }
+    }
 }
 
 /// Lo que queda de una actuación renderizada.
@@ -166,6 +200,25 @@ fn plan(a: &Pista, b: &Pista) -> mezcla::Plan {
         })
 }
 
+/// En qué segundo de su archivo va la canción `posicion` de la sesión cuando
+/// lleva `en_cancion_seg` oyéndose en la actuación: entró en la mezcla por su
+/// punto de entrada, no por el principio. Así el PC retoma por donde iba la
+/// actuación del teléfono. Si la sesión no se puede leer, cuenta desde el
+/// principio de la canción.
+#[must_use]
+pub fn segundo_en_pista(db: &BaseDeDatos, sesion: i64, posicion: u32, en_cancion_seg: f64) -> f64 {
+    let en_cancion = en_cancion_seg.max(0.0);
+    let pistas = cargar(db, sesion).unwrap_or_default();
+    let Some(k) = pistas.iter().position(|p| p.posicion == posicion) else {
+        return en_cancion;
+    };
+    let entrada = match k.checked_sub(1) {
+        Some(a) => plan(&pistas[a], &pistas[k]).entrada_b_seg,
+        None => 0.0,
+    };
+    (entrada + en_cancion).min((pistas[k].duracion - 1.0).max(0.0))
+}
+
 /// Renderiza la sesión en `destino` (FLAC) y devuelve sus capítulos y su
 /// duración. `cancelar` lo para entre bloques.
 ///
@@ -239,7 +292,10 @@ pub fn renderizar_en(
         posicion: pistas[0].posicion,
         inicio_seg: 0.0,
         manda_seg: 0.0,
+        mapa: Vec::new(),
     });
+    let mut anotador = Anotador::default();
+    anotador.anotar(seg(escritos), m.posicion().segundos, m.factor_velocidad());
     for k in 0..pistas.len() {
         let a = &pistas[k];
         let Some(b) = pistas.get(k + 1) else {
@@ -250,6 +306,9 @@ pub fn renderizar_en(
             while quieta < 20 {
                 volcar(&mut m, &mut flac, &mut escritos, false)?;
                 let p = m.posicion();
+                if p.ficha == ficha {
+                    anotador.anotar(seg(escritos), p.segundos, m.factor_velocidad());
+                }
                 if p.ficha != ficha || p.segundos >= a.duracion - 0.02 {
                     break;
                 }
@@ -260,13 +319,19 @@ pub fn renderizar_en(
                 };
                 antes = p.segundos;
             }
+            capitulos[k].mapa = std::mem::take(&mut anotador).mapa;
             break;
         };
         let pl = plan(a, b);
         // Hasta el punto de salida de la que suena.
         while m.posicion().segundos < pl.salida_a_seg && m.posicion().ficha == ficha {
             volcar(&mut m, &mut flac, &mut escritos, false)?;
+            let p = m.posicion();
+            if p.ficha == ficha {
+                anotador.anotar(seg(escritos), p.segundos, m.factor_velocidad());
+            }
         }
+        capitulos[k].mapa = std::mem::take(&mut anotador).mapa;
         ficha += 1;
         let inicio = seg(escritos);
         let mut e = Ejecutor::armar(&mut m, pl, pista(b, ficha), Instant::now());
@@ -280,6 +345,11 @@ pub fn renderizar_en(
                 _ => {}
             }
             volcar(&mut m, &mut flac, &mut escritos, true)?;
+            let (entra, segundos) = m.posicion_entrante();
+            if manda.is_some() && entra == ficha {
+                // Aún en la mezcla: su velocidad puede cambiar, así que no se da por nominal.
+                anotador.anotar(seg(escritos), segundos, f64::NAN);
+            }
             vueltas += 1;
             // Un plan absurdo no puede dejar el render girando.
             if vueltas > 200_000 {
@@ -291,6 +361,7 @@ pub fn renderizar_en(
             posicion: b.posicion,
             inicio_seg: inicio,
             manda_seg: manda.unwrap_or_else(|| seg(escritos)),
+            mapa: Vec::new(),
         });
     }
     let duracion = seg(escritos);
@@ -621,6 +692,21 @@ mod pruebas {
             .capitulos
             .windows(2)
             .all(|w| w[0].manda_seg < w[1].manda_seg));
+        // Cada canción sabe por dónde va: empieza a anotarse cuando manda y, sin cambios de
+        // velocidad, avanza un segundo por segundo.
+        for (k, c) in a.capitulos.iter().enumerate() {
+            let (audio, cancion) = *c.mapa.first().unwrap();
+            assert!((audio - c.manda_seg).abs() < 1.0, "{k} {c:?}");
+            assert!((0.0..70.0).contains(&cancion), "{k} {c:?}");
+            assert!(c.mapa.len() <= MAX_ANOTACIONES);
+            assert!(c
+                .mapa
+                .windows(2)
+                .all(|w| w[0].0 < w[1].0 && w[0].1 <= w[1].1));
+            let (fin_audio, fin_cancion) = *c.mapa.last().unwrap();
+            let ritmo = (fin_cancion - cancion) / (fin_audio - audio).max(1e-9);
+            assert!(c.mapa.len() == 1 || (ritmo - 1.0).abs() < 0.15, "{k} {c:?}");
+        }
         let ruta = carpeta(&rutas).join(&a.archivo);
         let mut d = Decodificador::abrir(&ruta, 0.0).unwrap();
         let mut frames = Vec::new();

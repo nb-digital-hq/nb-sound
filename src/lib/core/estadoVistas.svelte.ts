@@ -11,7 +11,8 @@ import type {
   OrdenAlbumes,
   OrdenArtistas,
   OrdenPistas,
-  OrdenPlaylists
+  OrdenPlaylists,
+  Preparado
 } from '#lib/core/ipc/index.ts';
 
 export type ModoRejilla = 'sm' | 'md' | 'lg' | 'lista';
@@ -35,7 +36,7 @@ export class EstadoTabPistas {
   busqueda = $state('');
   favoritas = $state(false);
   sinVerificar = $state(false);
-  paraCantar = $state(false);
+  con = $state<Preparado[]>([]);
   orden = $state<OrdenPistas>('tituloAsc');
   modoRejilla = $state<ModoRejilla>('lista');
 }
@@ -52,6 +53,22 @@ export const estadoBiblioteca = new EstadoBiblioteca();
 /** La sección abierta de Ajustes: sobrevive a abrir y cerrar Reproduciendo o a
  * ir a otra vista, como las pestañas de la biblioteca. */
 export const estadoAjustes = $state({ seccion: 'biblioteca' });
+
+/** Cómo se ven tus emisoras en Radio: el dial con la lista o el sintonizador. */
+export type VistaEmisoras = 'lista' | 'sintonizador';
+/**
+ * La radio de Tus emisoras: cómo se ven; en el sintonizador, si está parado,
+ * si suena la estática y dónde quedó la aguja (`null`: en la primera emisora).
+ */
+export const estadoRadio = $state<{
+  vista: VistaEmisoras;
+  parado: boolean;
+  estatica: boolean;
+  frecuencia: number | null;
+}>({ vista: 'lista', parado: false, estatica: true, frecuencia: null });
+
+/** Cómo se ven las canciones con versiones en Estudio. */
+export const estadoVersiones = $state<{ modoRejilla: ModoRejilla }>({ modoRejilla: 'md' });
 
 /** El periodo elegido en Tu música: `todo`, un año o un mes (`AAAA-MM`). */
 export const estadoTuMusica = $state({ periodo: 'todo' });
@@ -73,7 +90,7 @@ export const estadoPlaylists = new EstadoPlaylists();
 /*
  * Lo de arriba se guarda entre sesiones: al volver a abrir, cada vista está como
  * se dejó (pestaña, orden, filtros, cuadrícula o lista, la playlist elegida, la
- * sección de Ajustes y el periodo de Tu música). Las
+ * sección de Ajustes, el periodo de Tu música y cómo se ven las emisoras). Las
  * búsquedas escritas no: se abren limpias. En el almacenamiento del webview, que
  * es de este equipo; si no está, se sigue con lo de fábrica.
  */
@@ -84,13 +101,15 @@ interface Guardado {
   albumes?: Partial<Pick<EstadoTabAlbumes, 'orden' | 'grupo' | 'modoRejilla'>>;
   artistas?: Partial<Pick<EstadoTabArtistas, 'orden' | 'modoRejilla'>>;
   pistas?: Partial<
-    Pick<EstadoTabPistas, 'favoritas' | 'sinVerificar' | 'paraCantar' | 'orden' | 'modoRejilla'>
+    Pick<EstadoTabPistas, 'favoritas' | 'sinVerificar' | 'con' | 'orden' | 'modoRejilla'>
   >;
   playlists?: Partial<
     Pick<EstadoPlaylists, 'categoria' | 'orden' | 'seleccionadaId' | 'modoRejilla'>
   >;
+  versiones?: { modoRejilla?: ModoRejilla };
   ajustes?: { seccion?: string };
   tuMusica?: { periodo?: string };
+  radio?: { vista?: string; parado?: boolean; estatica?: boolean; frecuencia?: number | null };
 }
 
 function restaurar() {
@@ -106,10 +125,21 @@ function restaurar() {
   Object.assign(estadoBiblioteca.artistas, g.artistas ?? {});
   Object.assign(estadoBiblioteca.pistas, g.pistas ?? {});
   Object.assign(estadoPlaylists, g.playlists ?? {});
+  Object.assign(estadoVersiones, g.versiones ?? {});
   const seccion = g.ajustes?.seccion;
   if (typeof seccion === 'string' && SECCION_VALIDA.test(seccion)) estadoAjustes.seccion = seccion;
   const periodo = g.tuMusica?.periodo;
   if (typeof periodo === 'string' && PERIODO_VALIDO.test(periodo)) estadoTuMusica.periodo = periodo;
+  if (g.radio) restaurarRadio(g.radio);
+}
+
+function restaurarRadio(r: NonNullable<Guardado['radio']>) {
+  if (r.vista === 'lista' || r.vista === 'sintonizador') estadoRadio.vista = r.vista;
+  if (typeof r.parado === 'boolean') estadoRadio.parado = r.parado;
+  if (typeof r.estatica === 'boolean') estadoRadio.estatica = r.estatica;
+  if (typeof r.frecuencia === 'number' && Number.isFinite(r.frecuencia)) {
+    estadoRadio.frecuencia = r.frecuencia;
+  }
 }
 
 if (typeof window !== 'undefined') {
@@ -129,7 +159,7 @@ if (typeof window !== 'undefined') {
         pistas: {
           favoritas: b.pistas.favoritas,
           sinVerificar: b.pistas.sinVerificar,
-          paraCantar: b.pistas.paraCantar,
+          con: b.pistas.con,
           orden: b.pistas.orden,
           modoRejilla: b.pistas.modoRejilla
         },
@@ -139,8 +169,15 @@ if (typeof window !== 'undefined') {
           seleccionadaId: p.seleccionadaId,
           modoRejilla: p.modoRejilla
         },
+        versiones: { modoRejilla: estadoVersiones.modoRejilla },
         ajustes: { seccion: estadoAjustes.seccion },
-        tuMusica: { periodo: estadoTuMusica.periodo }
+        tuMusica: { periodo: estadoTuMusica.periodo },
+        radio: {
+          vista: estadoRadio.vista,
+          parado: estadoRadio.parado,
+          estatica: estadoRadio.estatica,
+          frecuencia: estadoRadio.frecuencia
+        }
       };
       try {
         localStorage.setItem(CLAVE, JSON.stringify(g));

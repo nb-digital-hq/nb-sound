@@ -291,6 +291,7 @@ mod pruebas_perfil {
             datos: base.clone(),
             cache: base.join("cache"),
             registros: base.join("registros"),
+            agregados: base.join("agregados"),
         };
         let primera = adquirir_instancia(&rutas).unwrap().unwrap();
         assert!(adquirir_instancia(&rutas).unwrap().is_none());
@@ -303,6 +304,7 @@ mod pruebas_perfil {
             datos: base.join("."),
             cache: rutas.cache.clone(),
             registros: rutas.registros.clone(),
+            agregados: rutas.agregados(),
         };
         assert_eq!(profile(&rutas).unwrap(), profile(&alias).unwrap());
         drop(primera);

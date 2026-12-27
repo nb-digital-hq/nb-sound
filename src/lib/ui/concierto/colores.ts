@@ -1,0 +1,143 @@
+/**
+ * Los colores de lo que hay dentro del escenario: pieles, pelo, madera, metal.
+ *
+ * Es un mundo pintado, no interfaz: no sigue el tema, igual que no lo sigue una
+ * foto (ADR-027). Fuera de este archivo no se escribe ninguno. Los de las luces
+ * no están aquí: salen de la portada de cada artista.
+ */
+export const PIELES = [
+  '#f6d7c3',
+  '#eec1a2',
+  '#dda37c',
+  '#c68655',
+  '#a5683e',
+  '#80492b',
+  '#6b3f29',
+  '#52301f'
+] as const;
+
+export const PELOS = [
+  '#17130f',
+  '#2f2017',
+  '#553521',
+  '#82542c',
+  '#b98645',
+  '#e3c27a',
+  '#9b3a21',
+  '#8d8d92',
+  '#e9e9ec',
+  '#d1477f',
+  '#4667d6',
+  '#37a27a'
+] as const;
+
+export const ROPA = [
+  '#16161a',
+  '#2c2f3a',
+  '#f1eee6',
+  '#7c1f2d',
+  '#c23b3b',
+  '#d98a2b',
+  '#e8c84a',
+  '#3d7a4b',
+  '#2f6f8f',
+  '#31498c',
+  '#6b3f8d',
+  '#c9698f'
+] as const;
+
+export const MATERIAL = {
+  negro: '#0b0b0e',
+  sombra: '#050507',
+  metal: '#a9adb8',
+  metalOscuro: '#2b2d35',
+  laton: '#c9a24d',
+  madera: '#5b3a22',
+  maderaClara: '#8a5f39',
+  arce: '#c89f68',
+  palisandro: '#2b1812',
+  pantalla: '#58b7ff',
+  rejilla: '#23252c',
+  vivo: '#cdb98c',
+  cono: '#141417',
+  alfombra: '#5e1a20',
+  alfombraAzul: '#1b2a4a',
+  barniz: '#9a7352',
+  botellas: ['#3f6b3a', '#8a4b16', '#b8c4c9', '#5b2a12', '#2e5a6b'],
+  ladrillo: '#4a2a22',
+  telon: '#7a1420',
+  dorado: '#b98d3e',
+  cemento: '#2a2c33',
+  cesped: '#1c3325',
+  hueso: '#f3efe6',
+  ojo: '#14110f',
+  boca: '#4a1119',
+  diente: '#f7f4ee',
+  suela: '#e6e3dc',
+  noche: '#070914',
+  estrella: '#dfe6ff',
+  fuego: '#ff8a2a',
+  chispa: '#ffdf9a',
+  linterna: '#fff3d6',
+  foco: '#fff1dc',
+  contorno: '#9fb4ff',
+  cuero: '#1d1a1a',
+  blancoOjo: '#f4f1ec',
+  bordeOjo: '#cfc4be',
+  brilloOjo: '#ffffff',
+  cristal: '#15161f',
+  reflejo: '#7f8bb0',
+  rubor: '#d2506a',
+  irisClaros: ['#4a86b8', '#5a8f63', '#7a8f9a', '#8a6a3a'],
+  irisOscuros: ['#5a3418', '#3d2212', '#6f4a22', '#4a2a16']
+} as const;
+
+/** Los del concierto en 2D, un mundo de píxeles de noche. */
+export const MUNDO = {
+  ladrillo: '#8a4a3c',
+  junta: '#4c2a2c',
+  pared: '#4a3140',
+  zocalo: '#5d3a2c',
+  tabla: '#9a6a44',
+  tablaVieja: '#7d5236',
+  baldosa: '#4b4a63',
+  baldosaClara: '#5a5975',
+  frente: '#2a2433',
+  hierro: '#8d93a8',
+  altavoz: '#26242e',
+  rejilla: '#3a3946',
+  terciopelo: '#a81f35',
+  butaca: '#8e2036',
+  alfombra: '#b23a4a',
+  dorado: '#d9a441',
+  marmol: '#cdbfae',
+  cielo: ['#0d1030', '#161a46', '#25245e', '#3b2f75', '#5a3d86'],
+  luna: '#f7efcf',
+  monte: '#26305c',
+  monteCerca: '#1c2748',
+  nieve: '#8fa0d6',
+  hierba: '#4f9a4a',
+  hierbaClara: '#74b85a',
+  hierbaOscura: '#3a7a44',
+  camino: '#cfae76',
+  caminoOscuro: '#a98a58',
+  copa: '#2f8a4c',
+  copaClara: '#5fb85e',
+  tronco: '#7a4e30',
+  valla: '#b98a58',
+  carpa: ['#d9483b', '#f1eee6', '#3a7bd0', '#e8b83a'],
+  camion: '#e2704a',
+  agua: '#3f8fd0',
+  neon: ['#ff5fa8', '#5ff0ff', '#ffe066', '#9dff7a'],
+  bombilla: '#ffe9a8',
+  cerveza: '#e8a33a',
+  humo: '#c9cbe0',
+  corazon: '#ff5a7a',
+  nota: '#8fe3ff',
+  confeti: ['#ff5a7a', '#ffd34d', '#5fe08a', '#5ab8ff', '#c78bff', '#ffffff'],
+  chaleco: '#f2b632',
+  mesa: '#3a4058',
+  noche: '#3a3f7d',
+  sala: '#5a4a70',
+  luzCasa: '#ffdcae'
+} as const;

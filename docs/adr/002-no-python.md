@@ -28,10 +28,10 @@ Los hechos medidos que sostienen la decisión:
 
 ## Decisión
 
-* NB Sound no ejecuta Python. La catalogación, la inteligencia y la sincronización están escritas en Rust.
-* La inferencia (karaoke, análisis, comprensión de los pedidos al DJ) corre en ONNX Runtime vía `ort`. El runtime de
+- NB Sound no ejecuta Python. La catalogación, la inteligencia y la sincronización están escritas en Rust.
+- La inferencia (karaoke, análisis, comprensión de los pedidos al DJ) corre en ONNX Runtime vía `ort`. El runtime de
   CPU viaja en el instalador; los modelos y la aceleración por GPU son agregados ([ADR-006](006-add-ons.md)).
-* Los modelos se convierten a ONNX una sola vez, fuera de la aplicación, y se publican como agregados con su huella.
+- Los modelos se convierten a ONNX una sola vez, fuera de la aplicación, y se publican como agregados con su huella.
 
 Dependencias que lo hacen posible: `lofty` (etiquetas), `unicode-normalization` y `regex` (comparar nombres),
 `notify` (vigilar la carpeta de música), `trash` (descartar a la papelera del sistema), `zip` (copias de

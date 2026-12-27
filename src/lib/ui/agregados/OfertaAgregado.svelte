@@ -12,6 +12,7 @@
     alCambiarLosAgregados
   } from '#lib/core/ipc/aparte.ts';
   import { textosAparte } from '#lib/i18n/aparte.ts';
+  import BotonPrivacidad from '#lib/ui/privacidad/BotonPrivacidad.svelte';
 
   interface Props {
     id: IdAgregado;
@@ -36,17 +37,22 @@
     return () => void quitar.then((f) => f());
   });
 
+  /** La descarga chocó con la red apagada: se ofrece ir a encenderla. */
+  let sinRed = $state(false);
+
   async function instalar() {
     fallo = null;
+    sinRed = false;
     try {
       await agregadoInstalar(id);
     } catch (error) {
       const codigo = error instanceof NsError ? error.code : '';
       fallo = t.errores[codigo] ?? t.error;
+      sinRed = codigo === 'NETWORK_DISABLED';
     }
   }
 
-  const megas = (bytes: number) => Math.round(bytes / 1_048_576);
+  const megas = (bytes: number) => Math.max(1, Math.round(bytes / 1_048_576));
 </script>
 
 <dialog bind:this={dialogo} onclose={oncerrar} aria-labelledby="titulo-oferta">
@@ -70,6 +76,9 @@
   {#if fallo}<p class="error" role="alert">{fallo}</p>{/if}
   <div class="botones">
     <button type="button" class="boton" onclick={() => dialogo?.close()}>{t.cerrar}</button>
+    {#if sinRed || agregado?.error === 'NETWORK_DISABLED'}
+      <BotonPrivacidad antes={() => dialogo?.close()} />
+    {/if}
     {#if agregado?.publicado && !agregado.instalado && agregado.progreso === null}
       <button type="button" class="boton principal" onclick={instalar}>
         {t.instalar(megas(agregado.bytes))}

@@ -4,18 +4,19 @@
 
 ## Requisitos
 
-* **Node** 22 o posterior y **pnpm** 10 o posterior (`.nvmrc`, `packageManager` en `package.json`).
-* **Rust** con la versión fijada en `rust-toolchain.toml` (`rustup` la instala sola).
-* **Linux:** las bibliotecas de desarrollo que pide Tauri y el audio:
+- **Node** 22 o posterior y **pnpm** 10 o posterior (`.nvmrc`, `packageManager` en `package.json`).
+- **Rust** con la versión fijada en `rust-toolchain.toml` (`rustup` la instala sola).
+- **CMake** en los tres sistemas: Opus se compila desde su código (`opusic-sys`).
+- **Linux:** las bibliotecas de desarrollo que pide Tauri y el audio:
   `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev libasound2-dev`.
-* **Windows:** Visual Studio Build Tools con C++ y WebView2 (viene con Windows 11).
-* **macOS:** Xcode Command Line Tools. Solo Apple Silicon: ONNX Runtime no publica binario para Intel.
+- **Windows:** Visual Studio Build Tools con C++ y WebView2 (viene con Windows 11).
+- **macOS:** Xcode Command Line Tools. Solo Apple Silicon: ONNX Runtime no publica binario para Intel.
 
 ## Primera vez
 
 ```bash
 pnpm install        # dependencias y ganchos de Git (.githooks)
-pnpm binarios       # fpcalc y ONNX Runtime, con su SHA-256 comprobado
+pnpm binarios       # fpcalc, ONNX Runtime y los modelos incluidos, con su SHA-256 comprobado
 pnpm build          # la interfaz compilada, que el runtime incrusta
 ```
 

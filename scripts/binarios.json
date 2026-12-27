@@ -1,5 +1,17 @@
 {
-  "$comentario": "Binarios que viajan dentro del instalador (ADR-006). Cada archivo con su SHA-256 fijado: si upstream lo cambia, la descarga se rechaza. ffmpeg no está (ADR-006). Ver scripts/fetch-binarios.mjs. macOS solo en Apple Silicon: ONNX Runtime 1.31 ya no publica binario para Mac con Intel. ONNX Runtime sale del paquete oficial de NuGet (Microsoft.ML.OnnxRuntime): el repositorio de GitHub dejó de servir sus releases, y la biblioteca de Linux del paquete es idéntica byte a byte a la del .tgz que se usaba.",
+  "$comentario": "Binarios que viajan dentro del instalador (ADR-006). Cada archivo con su SHA-256 fijado: si upstream lo cambia, la descarga se rechaza. ffmpeg no está (ADR-006). Los modelos van dentro del ejecutable, en todas las plataformas: el de partes es el de MediaPipe pasado a ONNX y se publica con NB Sound. Ver scripts/fetch-binarios.mjs. macOS solo en Apple Silicon: ONNX Runtime 1.31 ya no publica binario para Mac con Intel. ONNX Runtime sale del paquete oficial de NuGet (Microsoft.ML.OnnxRuntime): el repositorio de GitHub dejó de servir sus releases, y la biblioteca de Linux del paquete es idéntica byte a byte a la del .tgz que se usaba.",
+  "modelos": [
+    {
+      "nombre": "yunet.onnx",
+      "url": "https://github.com/opencv/opencv_zoo/raw/f12e12798e8314f7c074a6656816c048dcc95b7a/models/face_detection_yunet/face_detection_yunet_2023mar.onnx",
+      "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
+    },
+    {
+      "nombre": "partes.onnx",
+      "url": "https://github.com/nb-digital-hq/nb-sound/releases/download/v1.0.0/partes-1.onnx",
+      "sha256": "5098eb3cfd022a292a0486e2f48bdfa2767dabe3b65d8ff503bf7bbe2c7ebbd7"
+    }
+  ],
   "linux-x86_64": [
     {
       "nombre": "fpcalc",

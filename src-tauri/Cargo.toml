@@ -1,6 +1,6 @@
 [package]
 name = "nb-sound"
-version = "1.0.0"
+version = "1.1.0"
 description = "Aplicación de escritorio para la música local"
 authors = ["The NB Sound Authors"]
 license = "Apache-2.0"
@@ -19,13 +19,24 @@ default-run = "nb-sound"
 name = "nb_sound_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+default = ["suite-copias"]
+# Módulos removibles de NB Hub (contrato `integracion-suite.md`, `nb_suite::CONTRATO = "1.1"`).
+# El buzón del tablero, Spotlight y la Agenda solo usan archivos locales y vienen siempre;
+# las copias cifradas `.nbbackup` automáticas se quitan con `--no-default-features`.
+suite-copias = ["nb-suite/copias", "nb-suite/hub"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+# Copiar al portapapeles del sistema (el del webview no tiene permiso en WebKitGTK).
+arboard = { version = "=3.7.0", default-features = false, features = ["wayland-data-control"] }
 # ADR-013: snapshot reproducible; el clon de Sound no necesita carpetas vecinas.
-nb-protocol = { version = "=1.0.0", path = "vendor/nb-shared/crates/nb-protocol" }
-nb-capability = { version = "=1.0.0", path = "vendor/nb-shared/crates/nb-capability", features = ["attachment"] }
+nb-protocol = { version = "=1.1.0", path = "vendor/nb-shared/crates/nb-protocol" }
+nb-capability = { version = "=1.1.0", path = "vendor/nb-shared/crates/nb-capability", features = ["attachment"] }
+# Fachada de módulos removibles de NB Hub 1.1 (solo `copias` viaja en el paquete sellado).
+nb-suite = { version = "=1.1.0", path = "vendor/nb-shared/crates/nb-suite" }
 tauri = { version = "2", features = ["tray-icon"] }
 # El selector de archivos nativo, para "Añadir música" y elegir la carpeta de la
 # música (ADR-001). Se usa desde Rust: ninguna ruta
@@ -106,12 +117,21 @@ zip = { version = "9.1.3", default-features = false, features = ["deflate"] }
 # Lo usa el agregado de aceleración en Linux con NVIDIA.
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["load-dynamic", "cuda"] }
 flacenc = { version = "0.5", default-features = false }
+# Exportar en Opus desde Estudio (ADR-025): libopus (BSD-3-Clause) compilado y
+# enlazado dentro del programa. Decodificar sigue siendo `symphonia-opus`.
+opusic-c = "1.6.1"
+# El idioma de cada verso para la traducción local de letras (Apache-2.0). Solo
+# los modelos de los doce idiomas que se reconocen: cada uno suma unos megas.
+lingua = { version = "1.8.0", default-features = false, features = ["spanish", "english", "portuguese", "french", "italian", "catalan", "german", "dutch", "russian", "japanese", "korean", "chinese"] }
 
 # Controles del sistema (ADR-003): MPRIS en Linux, con aleatorio y
 # repetición en los dos sentidos; SMTC en Windows y el centro de reproducción en
 # macOS.
 [target.'cfg(target_os = "linux")'.dependencies]
 mpris-server = "0.11.0"
+# La vista web de Tauri en Linux (ya resuelta por wry): sus ajustes, para componer
+# fotogramas completos (src/webkit_danos.rs). MIT.
+webkit2gtk = "=2.0.2"
 
 # Bajar la prioridad de los hilos de fondo (karaoke, análisis, sonoridad), para que
 # nunca compitan con la interfaz ni con el audio (ADR-002).

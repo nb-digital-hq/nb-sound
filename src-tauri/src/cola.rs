@@ -310,10 +310,52 @@ impl Cola {
         }
     }
 
+    /// Inserta en `indice` de lo que suena después (sin barajar): lo usa el Modo
+    /// fiesta para poner cada petición tras las anteriores, antes que el resto.
+    pub fn agregar_en(&mut self, indice: usize, fila: Fila) {
+        let minimo = if self.activa_desde_cola {
+            self.posicion + 1
+        } else {
+            0
+        };
+        let donde = indice.clamp(minimo, self.filas.len());
+        self.filas.insert(donde, fila);
+        self.base.push(fila);
+    }
+
     pub fn agregar_varias(&mut self, filas: &[Fila]) {
         for f in filas {
             self.agregar(*f, false);
         }
+    }
+
+    /// Quita de la cola las filas que cumplen `quitar`, salvo la que suena. El
+    /// orden de las demás y lo que suena no cambian. Devuelve cuántas quitó.
+    pub fn quitar_si(&mut self, quitar: impl Fn(&Fila) -> bool) -> usize {
+        let activa = self.indice();
+        let antes = self.filas.len();
+        let mut i = 0;
+        let mut nueva_posicion = self.posicion;
+        self.filas.retain(|f| {
+            let fuera = Some(i) != activa && quitar(f);
+            if fuera && activa.is_some_and(|a| i < a) {
+                nueva_posicion -= 1;
+            }
+            i += 1;
+            !fuera
+        });
+        let quitadas = antes - self.filas.len();
+        if quitadas > 0 {
+            let activa_id = self.activa.map(|a| a.pista_id);
+            self.base
+                .retain(|f| Some(f.pista_id) == activa_id || !quitar(f));
+            self.posicion = if self.filas.is_empty() {
+                0
+            } else {
+                nueva_posicion.min(self.filas.len() - 1)
+            };
+        }
+        quitadas
     }
 
     /// Vacía la cola; lo que suena sigue sonando.

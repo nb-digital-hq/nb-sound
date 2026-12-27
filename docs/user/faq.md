@@ -11,7 +11,7 @@ apagas el interruptor general. No hay telemetría de ninguna clase.
 escribe sus etiquetas y su portada; también al editar datos. Nunca convierte un archivo de formato ni borra uno sin
 mandarlo a la papelera.
 
-**¿Qué formatos reproduce?** MP3, FLAC, M4A (AAC y ALAC), OGG Vorbis y WAV.
+**¿Qué formatos reproduce?** MP3, FLAC, M4A (AAC y ALAC), OGG Vorbis, Opus y WAV.
 
 **¿Por qué el karaoke tarda?** Separar la voz es un modelo de inteligencia artificial que corre en tu procesador, sin
 internet. Se hace una vez por canción, en segundo plano, y lo separado se guarda.

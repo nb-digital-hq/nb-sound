@@ -14,14 +14,14 @@ Una aplicación que depende del entorno al que llega (el reproductor del sistema
 paquetes para los modelos, una pantalla entera para diagnosticar qué falta) traslada su problema a quien la usa.
 NB Sound no lo hace.
 
-* Todo lo que la aplicación necesita para reproducir, catalogar, sincronizar y editar **viaja dentro del
+- Todo lo que la aplicación necesita para reproducir, catalogar, sincronizar y editar **viaja dentro del
   instalador**: el motor de audio, los decodificadores, la huella acústica (`fpcalc`) y el runtime de inferencia
   (ONNX Runtime para CPU).
-* Lo que es grande y opcional (los modelos del karaoke, del análisis musical y de los pedidos al DJ, y la
+- Lo que es grande y opcional (los modelos del karaoke, del análisis musical y de los pedidos al DJ, y la
   aceleración por GPU) es un **agregado**: se instala **con un clic desde Ajustes**, se verifica por su huella, se
   puede quitar, y nunca pide una terminal, un gestor de paquetes ni un intérprete del sistema
   ([ADR-006](../adr/006-add-ons.md)).
-* Ninguna pantalla le explica a la persona qué le falta a su sistema. Si algo falta, es un defecto del empaquetado.
+- Ninguna pantalla le explica a la persona qué le falta a su sistema. Si algo falta, es un defecto del empaquetado.
 
 **Mecanismo:** la CI de Linux compila los instaladores con todo lo anterior dentro, y `check-plataforma` rechaza
 código que busque ejecutables en el `PATH`.
@@ -36,11 +36,11 @@ Lo que solo entiende quien programa (causas internas de rechazo, colas, rutas au
 
 ## 3. Lo del usuario es intocable
 
-* La biblioteca, las playlists, el historial, los favoritos, los teléfonos emparejados, los instrumentales y los
+- La biblioteca, las playlists, el historial, los favoritos, los teléfonos emparejados, los instrumentales y los
   mashups **sobreviven a cualquier actualización** sin pérdida.
-* NB Sound **nunca escribe** en la carpeta de la música salvo por una acción explícita (importar y organizar,
+- NB Sound **nunca escribe** en la carpeta de la música salvo por una acción explícita (importar y organizar,
   editar los datos de una canción, llevar la música a otra carpeta).
-* Desinstalar no se lleva la biblioteca.
+- Desinstalar no se lleva la biblioteca.
 
 **Mecanismo:** cada migración del esquema tiene su prueba, se aplica con un respaldo previo de la base, y la copia
 de seguridad guarda todo menos el audio ([ADR-004](../adr/004-data-ownership.md)).
@@ -56,8 +56,8 @@ Solo se admiten cambios **aditivos**, que el cliente ignora por diseño.
 
 ## 5. Nada sale del dispositivo sin consentimiento
 
-AcoustID, MusicBrainz, Cover Art Archive, iTunes, LRCLIB, lyrics.ovh, Deezer, Wikipedia, TheAudioDB, el
-desempate por IA, los agregados y las actualizaciones son salidas de red. Cada una pasa por una única puerta que
+AcoustID, MusicBrainz, Cover Art Archive, iTunes, LRCLIB, lyrics.ovh, Deezer, Wikipedia, TheAudioDB, Radio
+Browser, la radio en vivo, el desempate por IA, los agregados y las actualizaciones son salidas de red. Cada una pasa por una única puerta que
 comprueba el interruptor general y el consentimiento por servicio. Los registros no contienen rutas, títulos,
 artistas ni claves. No hay telemetría de ninguna clase.
 

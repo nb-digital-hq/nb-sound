@@ -236,11 +236,27 @@ mod tests {
             .ok()
     }
 
-    fn dir(nombre: &str) -> PathBuf {
+    /// Una carpeta de prueba que se borra al acabar (también si la prueba falla).
+    struct Dir(PathBuf);
+
+    impl std::ops::Deref for Dir {
+        type Target = std::path::Path;
+        fn deref(&self) -> &std::path::Path {
+            &self.0
+        }
+    }
+
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn dir(nombre: &str) -> Dir {
         let d = std::env::temp_dir().join(format!("ns-medicion-{nombre}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
-        d
+        Dir(d)
     }
 
     #[test]

@@ -10,6 +10,7 @@
 pub mod actuacion;
 pub mod azar;
 pub mod constructor;
+pub mod conversacion;
 pub mod director;
 pub mod ejecutor;
 pub mod embeddings;

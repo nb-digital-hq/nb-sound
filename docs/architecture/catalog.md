@@ -29,13 +29,16 @@ interno de la aplicación.
 
 ## Las fuentes de música
 
-* **Añadir archivos o una carpeta**, o arrastrar a la ventana: se importa en una cola con su progreso, que se puede
+- **Añadir archivos o una carpeta**, o arrastrar a la ventana: se importa en una cola con su progreso, que se puede
   cancelar sin perder lo ya añadido.
-* **La carpeta vigilada.** Lo que se copia en la carpeta de la música entra solo cuando termina de copiarse
+- **La carpeta vigilada.** Lo que se copia en la carpeta de la música entra solo cuando termina de copiarse
   (`notify`).
-* **Lo que falta, se completa solo.** Cinco minutos después de abrir, con la red permitida y a prioridad baja, cada
+- **Lo que falta, se completa solo.** Cinco minutos después de abrir, con la red permitida y a prioridad baja, cada
   canción sin portada, sin letra o con su artista sin imagen pasa por "Completar datos"; lo que no se encuentra se
   vuelve a intentar al mes (V11).
+- **Los créditos, también.** Al importar se leen los de las etiquetas del archivo. Después, en segundo plano y con la red
+  permitida, se piden a MusicBrainz los de cada canción identificada, primero las que más se escuchan. Todas las
+  peticiones a MusicBrainz de la aplicación comparten el mismo turno ([ADR-028](../adr/028-credits-and-voices.md)).
 
 ## Formatos
 
@@ -50,7 +53,7 @@ nombre con que llegó (`trash`); nunca se borra del todo.
 
 ## Editar y borrar
 
-* **Editar datos** de una canción o de un álbum escribe en la biblioteca y, si se puede, en el archivo. Los
+- **Editar datos** de una canción o de un álbum escribe en la biblioteca y, si se puede, en el archivo. Los
   identificadores no cambian, así que las playlists y el teléfono la siguen reconociendo.
-* **Eliminar** quita la canción de la biblioteca, de las playlists, de la cola y del teléfono en la siguiente
+- **Eliminar** quita la canción de la biblioteca, de las playlists, de la cola y del teléfono en la siguiente
   sincronización; su archivo puede quedarse o ir a la papelera.

@@ -2363,8 +2363,12 @@ pub(crate) mod pruebas {
         // para reconocer una canción (cuenta el 75 % de 8 s): caben menos que
         // con la cuenta por compases, y bastantes más de la mitad.
         assert!(plan.pistas().len() >= 60, "{}", plan.pistas().len());
+        // Sola tarda unos 10 s sin optimizar; con toda la batería en paralelo, el
+        // doble. Una explosión del coste se iría a minutos: el tope la caza sin
+        // fallar por la carga del equipo.
+        let tope = if cfg!(debug_assertions) { 60.0 } else { 20.0 };
         assert!(
-            inicio.elapsed().as_secs_f64() < 20.0,
+            inicio.elapsed().as_secs_f64() < tope,
             "{:?}",
             inicio.elapsed()
         );

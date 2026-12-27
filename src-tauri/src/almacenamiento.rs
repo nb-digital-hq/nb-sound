@@ -47,6 +47,12 @@ pub enum IdAlmacen {
     Karaoke,
     /// Los mashups creados.
     Mashups,
+    /// Las versiones creadas en Studio.
+    Estudio,
+    /// Los acordes y las notas del Modo músico: se rehacen al abrir la canción.
+    Musico,
+    /// Los guiones del concierto virtual: se rehacen al volver a tocar.
+    Concierto,
     /// La base de datos y sus respaldos de migración.
     BaseDeDatos,
 }
@@ -250,6 +256,30 @@ pub fn informe(db: &BaseDeDatos, rutas: &Rutas) -> NsResult<InformeAlmacen> {
                 false,
                 None,
             ),
+            categoria(
+                IdAlmacen::Estudio,
+                tamano(&crate::estudio::versiones::carpeta(rutas)),
+                None,
+                None,
+                false,
+                None,
+            ),
+            categoria(
+                IdAlmacen::Musico,
+                tamano(&crate::musico::analisis::carpeta(rutas)),
+                None,
+                None,
+                true,
+                None,
+            ),
+            categoria(
+                IdAlmacen::Concierto,
+                tamano(&crate::concierto::guion::carpeta(rutas)),
+                None,
+                None,
+                true,
+                None,
+            ),
             categoria(IdAlmacen::BaseDeDatos, base_bytes, None, None, false, None),
         ],
         libre: libre(&rutas.cache),
@@ -287,8 +317,12 @@ pub fn liberar(rutas: &Rutas, id: IdAlmacen) -> NsResult<u64> {
             let cache = CacheStems::abrir(crate::mashup::servicio::carpeta_stems(rutas), 0)?;
             Ok(cache.podar(&std::collections::HashSet::new()))
         }
-        IdAlmacen::Miniaturas => {
-            let dir = rutas.cache.join("miniaturas");
+        IdAlmacen::Miniaturas | IdAlmacen::Musico | IdAlmacen::Concierto => {
+            let dir = match id {
+                IdAlmacen::Musico => crate::musico::analisis::carpeta(rutas),
+                IdAlmacen::Concierto => crate::concierto::guion::carpeta(rutas),
+                _ => rutas.cache.join("miniaturas"),
+            };
             let antes = tamano(&dir);
             if let Ok(rd) = std::fs::read_dir(&dir) {
                 for e in rd.flatten() {

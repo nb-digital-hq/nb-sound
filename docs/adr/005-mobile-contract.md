@@ -8,14 +8,14 @@
 NB Sound Mobile (Flutter, Android) sincroniza la biblioteca y controla el escritorio. Su protocolo, versión `1`,
 está fijado por lo que el teléfono ya implementa:
 
-* HTTPS y WSS con un certificado autofirmado persistente; el teléfono fija su huella SHA-256 en el primer
+- HTTPS y WSS con un certificado autofirmado persistente; el teléfono fija su huella SHA-256 en el primer
   emparejamiento.
-* Anuncio mDNS `_nbsound._tcp.local.` y un código QR con un token efímero de un solo uso (300 s).
-* `POST /api/v1/pair` emite un `device_token` persistente; el resto usa `Authorization: Bearer`.
-* Rutas: `ping`, `pair`, `manifest` (delta paginado por `sync_version`, con tumbas), `seleccion`,
+- Anuncio mDNS `_nbsound._tcp.local.` y un código QR con un token efímero de un solo uso (300 s).
+- `POST /api/v1/pair` emite un `device_token` persistente; el resto usa `Authorization: Bearer`.
+- Rutas: `ping`, `pair`, `manifest` (delta paginado por `sync_version`, con tumbas), `seleccion`,
   `track/{id}/audio` y `track/{id}/stems` con `Range`, `track/{id}/lyrics`, `asset/{tipo}/{id}`, `history`.
-* WebSocket `/api/v1/control`: estado del reproductor, órdenes y la cola.
-* El cliente ignora campos desconocidos, así que solo se admiten cambios aditivos.
+- WebSocket `/api/v1/control`: estado del reproductor, órdenes y la cola.
+- El cliente ignora campos desconocidos, así que solo se admiten cambios aditivos.
 
 ## Alternativas consideradas
 

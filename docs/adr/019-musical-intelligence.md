@@ -56,10 +56,10 @@ equipo y en el teléfono.
 
 ## Consecuencias
 
-* Lo que se gana: un tempo que no cae en el 4/3 de la salsa y que sabe cuándo no sabe; transiciones por frases, con
+- Lo que se gana: un tempo que no cae en el 4/3 de la salsa y que sabe cuándo no sabe; transiciones por frases, con
   mezclas largas sincronizadas donde el estilo lo pide; mashups con forma, papeles y retornos de motivo; la misma
   actuación en el equipo y en el teléfono.
-* Lo que cuesta: un análisis estructural de fondo de toda la biblioteca, un render de cada playlist del DJ (en
+- Lo que cuesta: un análisis estructural de fondo de toda la biblioteca, un render de cada playlist del DJ (en
   prioridad baja) y una columna de partitura por pista de sesión.
-* Lo que queda abierto: la preferencia humana. Sin una prueba ciega con sonoridad igualada no se puede decir cuánto
+- Lo que queda abierto: la preferencia humana. Sin una prueba ciega con sonoridad igualada no se puede decir cuánto
   mejor suena; los pesos se recalibrarán con ella.

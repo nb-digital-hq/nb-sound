@@ -72,6 +72,7 @@ export const enDj: Forma<TextosDj> = {
     descartarNombre: 'Cancel',
     renombrado: 'Name saved.',
     aBiblioteca: 'Add to library',
+    enEstudio: 'Open in Studio',
     enBiblioteca: 'In your library',
     anadido: 'Added to your library as a DJ MashUps song.',
     conLetra: 'With synced lyrics, composed from the songs that sing in it.',

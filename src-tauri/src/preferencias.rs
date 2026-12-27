@@ -50,6 +50,8 @@ pub struct Apariencia {
     /// Cerrar la ventana la esconde en la bandeja en vez de salir. Apagado de
     /// fábrica: quien cierra con la X espera que NB Sound se cierre.
     pub seguir_en_bandeja: bool,
+    /// Las versiones creadas en Estudio se ven también en el resto de la aplicación.
+    pub mostrar_versiones: bool,
     pub nombre_usuario: Option<String>,
     /// `es`, `en` o `pt`; `None` la primera vez, cuando aún no se eligió ninguno.
     pub idioma: Option<String>,
@@ -93,6 +95,7 @@ pub fn apariencia(db: &BaseDeDatos) -> NsResult<Apariencia> {
             .and_then(|v| v.as_bool())
             .unwrap_or(true),
         seguir_en_bandeja: seguir_en_bandeja_en(&conn)?,
+        mostrar_versiones: mostrar_versiones(&conn)?,
         nombre_usuario: texto(leer(&conn, "nombre_usuario")?).filter(|n| !n.trim().is_empty()),
         idioma: texto(leer(&conn, "idioma")?)
             .filter(|i| crate::idioma::Idioma::desde_codigo(i).is_some()),
@@ -106,6 +109,18 @@ fn seguir_en_bandeja_en(conn: &rusqlite::Connection) -> NsResult<bool> {
 }
 
 pub const CLAVE_BANDEJA: &str = "seguir_en_bandeja";
+pub const CLAVE_VERSIONES: &str = "mostrar_versiones";
+
+/// Encendido de fábrica: una versión nueva se ve en la biblioteca.
+///
+/// # Errors
+///
+/// [`NsError::StorageFailure`] si la consulta falla.
+pub fn mostrar_versiones(conn: &rusqlite::Connection) -> NsResult<bool> {
+    Ok(leer(conn, CLAVE_VERSIONES)?
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true))
+}
 
 /// Lo que se usa al arrancar para saber qué hace la X de la ventana.
 ///
@@ -133,7 +148,8 @@ fn validar(clave: &str, valor: &Value) -> NsResult<()> {
         "color_por_portada"
         | "analisis_activado"
         | "servidor_movil_al_arrancar"
-        | CLAVE_BANDEJA => valor.is_boolean(),
+        | CLAVE_BANDEJA
+        | CLAVE_VERSIONES => valor.is_boolean(),
         "nombre_usuario" => valor.as_str().is_some_and(|n| n.chars().count() <= 60),
         "idioma" => valor
             .as_str()
@@ -166,6 +182,9 @@ pub fn guardar(db: &BaseDeDatos, clave: &str, valor: &Value) -> NsResult<()> {
         rusqlite::params![clave, valor.to_string()],
     )
     .map_err(|_| NsError::StorageFailure)?;
+    if clave == CLAVE_VERSIONES {
+        crate::estudio::versiones::mostrar(&tx, valor.as_bool().unwrap_or(true))?;
+    }
     tx.commit().map_err(|_| NsError::StorageFailure)?;
     if clave == CLAVE_BANDEJA {
         crate::bandeja::fijar_seguir(valor.as_bool().unwrap_or(false));

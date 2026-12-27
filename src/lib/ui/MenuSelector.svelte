@@ -4,6 +4,8 @@
   Reemplaza el elemento nativo <select> con un botón interactivo y un menú flotante accesible.
 -->
 <script lang="ts" generics="T extends string | number">
+  import type { Snippet } from 'svelte';
+
   import { popup } from './popup';
   import Icon from '#lib/ui/Icon.svelte';
   import type { NombreDeIcono } from '#lib/ui/iconos.ts';
@@ -12,6 +14,8 @@
     valor: T;
     etiqueta: string;
     icono?: NombreDeIcono;
+    /** Lleva un menú al lado: el de `lateral`. */
+    mas?: boolean;
   }
 
   interface Props {
@@ -24,6 +28,8 @@
     icono?: NombreDeIcono;
     compacto?: boolean;
     controlado?: boolean;
+    /** El menú que se abre junto a una opción; recibe cómo cerrarlo todo. */
+    lateral?: Snippet<[() => void]>;
   }
 
   let {
@@ -35,7 +41,8 @@
     deshabilitado = false,
     icono,
     compacto = false,
-    controlado = false
+    controlado = false,
+    lateral
   }: Props = $props();
 
   let abierto = $state(false);
@@ -53,12 +60,16 @@
     }
   }
 
+  function cerrar() {
+    popoverRef?.hidePopover();
+    botonRef?.focus();
+  }
+
   function seleccionar(op: Opcion) {
     // Los ajustes remotos se muestran solo cuando su propietario los confirma.
     if (!controlado) valor = op.valor;
     onchange?.(op.valor);
-    popoverRef?.hidePopover();
-    botonRef?.focus();
+    cerrar();
   }
 
   function alPulsarTecla(e: KeyboardEvent) {
@@ -119,7 +130,9 @@
                 <Icon nombre="comprobado" tamano={14} />
               </span>
             {/if}
+            {#if op.mas}<Icon nombre="derecha" tamano={14} />{/if}
           </button>
+          {#if op.mas}{@render lateral?.(cerrar)}{/if}
         {/each}
       </div>
     {/if}

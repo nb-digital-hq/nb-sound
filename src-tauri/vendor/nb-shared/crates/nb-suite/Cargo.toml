@@ -1,0 +1,37 @@
+[package]
+name = "nb-suite"
+description = "Fachada de módulos removibles de NB Hub para las apps de la suite (NB Mesh, copias, modelos, continuidad)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+# Cada app activa solo lo que usa. Sin ninguna característica, la fachada compila, informa
+# que ningún módulo está presente y todas las llamadas devuelven `ModuloAusente`.
+[features]
+# Exportación para NB Capital: solo `copias`. Los demás módulos removibles viven en
+# NB Hub y no se incluyen en este paquete.
+default = []
+copias = ["dep:nb-backup"]
+hub = ["dep:keyring", "dep:zeroize", "dep:tokio", "nb-protocol/local"]
+
+[dependencies]
+nb-protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+nb-backup = { version = "=1.1.0", path = "../nb-backup", optional = true }
+keyring = { version = "=4.2.0", default-features = false, features = ["v1"], optional = true }
+zeroize = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints.rust]
+unsafe_code = "forbid"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("mesh", "modelos", "continuidad", "entrada", "completo"))'] }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

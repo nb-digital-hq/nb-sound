@@ -3,6 +3,7 @@
 use super::*;
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
 
 struct Fixture {
     app: Identifier,

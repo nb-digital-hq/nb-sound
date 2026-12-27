@@ -10,18 +10,25 @@ import type {
   AjustesModoSeguro,
   CategoriaSegura,
   Cobertura,
+  ColaTraduccion,
   EfectoSeguro,
   EnColaLetras,
   EstadoLetras,
   EstadoModo,
+  EstadoTraduccion,
   FormatoLetra,
   GrupoLetras,
+  GrupoPistas,
+  IdiomasDeLetra,
   LetraPreparada,
   LineaTemporizada,
   ModeloLetras,
   ModeloWhisper,
+  MotoresTraduccion,
+  MotorTraduccion,
   Operacion,
   PalabraTemporizada,
+  PedidoTraduccion,
   Region,
   SinInstrumental,
   SinPreparar
@@ -132,4 +139,93 @@ export function karaokeAjustes(): Promise<AjustesKaraoke> {
 
 export function karaokeGuardar(ajustes: AjustesKaraoke): Promise<AjustesKaraoke> {
   return call<AjustesKaraoke>('karaoke_guardar', { ajustes });
+}
+
+// --- Traducción local de letras ---------------------------------------------------
+
+export type {
+  ColaTraduccion,
+  EstadoTraduccion,
+  GrupoPistas,
+  IdiomasDeLetra,
+  MotoresTraduccion,
+  MotorTraduccion,
+  PedidoTraduccion
+};
+
+/** La traducción de una letra a `destino` (`null`, el de Ajustes); con `pedir`, se
+ * pone en marcha si falta (y, sin letra, se la pide a Letras). */
+export function letrasTraduccionAuto(
+  pistaId: number,
+  destino: string | null,
+  pedir: boolean
+): Promise<EstadoTraduccion> {
+  return call<EstadoTraduccion>('letras_traduccion_auto', { pistaId, idioma: destino, pedir });
+}
+
+/** Sin idioma, la quita de la cola en todos. */
+export function letrasTraduccionCancelar(pistaId: number, destino: string | null): Promise<void> {
+  return call<void>('letras_traduccion_cancelar', { pistaId, idioma: destino });
+}
+
+export function traduccionMotores(): Promise<MotoresTraduccion> {
+  return call<MotoresTraduccion>('traduccion_motores');
+}
+
+export function traduccionElegirMotor(motor: MotorTraduccion): Promise<void> {
+  return call<void>('traduccion_elegir_motor', { motor });
+}
+
+/** `null`: el idioma de la aplicación. */
+export function traduccionElegirDestino(destino: string | null): Promise<void> {
+  return call<void>('traduccion_elegir_destino', { idioma: destino });
+}
+
+export function traduccionCola(): Promise<ColaTraduccion> {
+  return call<ColaTraduccion>('traduccion_cola');
+}
+
+export function traduccionPedir(
+  grupo: GrupoPistas,
+  destino: string | null
+): Promise<PedidoTraduccion> {
+  return call<PedidoTraduccion>('traduccion_pedir', { grupo, idioma: destino });
+}
+
+export function traduccionVaciar(): Promise<void> {
+  return call<void>('traduccion_vaciar');
+}
+
+export function traduccionPausar(pausar: boolean): Promise<void> {
+  return call<void>('traduccion_pausar', { pausar });
+}
+
+export function traduccionReintentar(): Promise<number> {
+  return call<number>('traduccion_reintentar');
+}
+
+/** De qué idioma viene una letra y a cuáles está traducida. */
+export function traduccionIdiomas(pistaId: number): Promise<IdiomasDeLetra> {
+  return call<IdiomasDeLetra>('traduccion_idiomas', { pistaId });
+}
+
+export function traduccionBorrar(pistaId: number, destino: string): Promise<void> {
+  return call<void>('traduccion_borrar', { pistaId, idioma: destino });
+}
+
+/** El avance de una traducción (con su pista) o un cambio de motor (pista 0). */
+export function alCambiarLaTraduccion(cada: (pista: number) => void): Promise<UnlistenFn> {
+  return escuchar<number>('traduccion:cambio', (p) => cada(p));
+}
+
+/** Guarda la tarjeta PNG de un verso en Descargas; devuelve el nombre del archivo. */
+export function letrasGuardarTarjeta(
+  png: Uint8Array,
+  datos: { titulo: string; artista: string }
+): Promise<string> {
+  return call<string>('letras_guardar_tarjeta', {
+    png: Array.from(png),
+    titulo: datos.titulo,
+    artista: datos.artista
+  });
 }

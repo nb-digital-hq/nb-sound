@@ -31,6 +31,7 @@
   } from '#lib/core/ipc/index.ts';
   import { estadoBiblioteca, type ModoRejilla } from '#lib/core/estadoVistas.svelte.ts';
   import { reproductor } from '#lib/core/reproductor.svelte.ts';
+  import { textosAparte } from '#lib/i18n/aparte.ts';
   import { textos } from '#lib/i18n/index.ts';
   import FilaPista from '#lib/ui/biblioteca/FilaPista.svelte';
   import EstadoVacio from '#lib/ui/EstadoVacio.svelte';
@@ -88,10 +89,18 @@
 
   let favoritas = $state(estadoBiblioteca.pistas.favoritas);
   let sinVerificar = $state(estadoBiblioteca.pistas.sinVerificar);
-  let paraCantar = $state(estadoBiblioteca.pistas.paraCantar);
-  // "Verlas en la biblioteca" de la consola de karaoke, también estando ya aquí.
+  // Lo que ya tienen hecho, con el icono de su consola.
+  const PREPARADO = [
+    ['cantar', 'microfono'],
+    ['letra', 'letras'],
+    ['traducida', 'traducir'],
+    ['voces', 'voces']
+  ] as const;
+  let con = $state(estadoBiblioteca.pistas.con);
+  // «Verlas en la biblioteca» de cada consola, también estando ya aquí.
   $effect(() => {
-    if (page.url.searchParams.has('cantar')) paraCantar = true;
+    const pedido = page.url.searchParams.get('con');
+    if (pedido) con = PREPARADO.map((x) => x[0]).filter((x) => x === pedido);
   });
 
   let ordenPistas = $state<OrdenPistas>(estadoBiblioteca.pistas.orden);
@@ -136,7 +145,7 @@
       estadoBiblioteca.pistas.orden = ordenPistas;
       estadoBiblioteca.pistas.favoritas = favoritas;
       estadoBiblioteca.pistas.sinVerificar = sinVerificar;
-      estadoBiblioteca.pistas.paraCantar = paraCantar;
+      estadoBiblioteca.pistas.con = con;
     }
   });
 
@@ -157,7 +166,7 @@
     texto: textoAplicado || null,
     favoritas,
     sinVerificar,
-    paraCantar,
+    con,
     albumId: null,
     artistaId: null,
     orden: ordenPistas
@@ -452,15 +461,18 @@
           >
             <Icon nombre="advertencia" tamano={14} />{t.sinVerificar}
           </button>
-          <button
-            type="button"
-            class="ficha"
-            class:activa={paraCantar}
-            aria-pressed={paraCantar}
-            onclick={() => (paraCantar = !paraCantar)}
-          >
-            <Icon nombre="microfono" tamano={14} />{t.paraCantar}
-          </button>
+          {#each PREPARADO as [que, icono] (que)}
+            {@const puesto = con.includes(que)}
+            <button
+              type="button"
+              class="ficha"
+              class:activa={puesto}
+              aria-pressed={puesto}
+              onclick={() => (con = puesto ? con.filter((x) => x !== que) : [...con, que])}
+            >
+              <Icon nombre={icono} tamano={14} />{t.con[que]}
+            </button>
+          {/each}
         </div>
       {/if}
 
@@ -530,7 +542,7 @@
     {#if modoRejilla === 'lista'}
       <div class="lista">
         {#if total === 0}
-          {@render vacia(Boolean(textoAplicado || favoritas || sinVerificar || paraCantar))}
+          {@render vacia(Boolean(textoAplicado || favoritas || sinVerificar || con.length))}
         {:else if total !== null}
           {#key version}
             <ListaVirtual
@@ -657,7 +669,7 @@
               {/if}
             </span>
             <span class="nombre" title={a.nombre}>{a.nombre}</span>
-            <span class="sub">{textos.biblioteca.artista.resumen(a.numAlbumes, a.numPistas)}</span>
+            <span class="sub">{textosAparte.artista.resumen(a.numAlbumes, a.numPistas)}</span>
           </a>
         </li>
       {/each}

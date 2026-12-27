@@ -25,6 +25,11 @@ ignore = [
   "RUSTSEC-2026-0370", # zvariant
   "RUSTSEC-2026-0371", # zbus_names
   "RUSTSEC-2026-0372", # zvariant_derive
+  # zbus 5 deja de leer del bus ante un mensaje con un campo desconocido (solo
+  # disponibilidad, y solo desde otro programa de la misma sesión). Los controles del
+  # sistema (MPRIS) ya usan zbus 6.9, corregido; la rama 5, sin parche, llega por
+  # `keyring` 4.2 (ADR-009). Revisado el 2026-12-27; se quita al salir keyring 5 estable.
+  "RUSTSEC-2026-0724", # zbus
   # `paste` está archivado, no roto: es una macro de compilación que no llega al
   # binario. La trae `lofty` 0.25 (ADR-002). Revisado el 2026-10-30.
   "RUSTSEC-2024-0436", # paste

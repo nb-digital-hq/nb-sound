@@ -196,7 +196,10 @@ impl<B: Backend> Servicio<B> {
 
     /// Si suena algo que no es la cola: ahí el filtro no se aplica.
     fn otro_contexto(&self) -> bool {
-        self.en_dj() || self.fragmento.is_some() || self.mashup.is_some()
+        self.en_dj()
+            || self.fragmento.is_some()
+            || self.mashup.is_some()
+            || self.concierto.is_some()
     }
 
     /// Lleva al motor el estado del filtro.

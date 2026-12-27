@@ -1,3 +1,4 @@
+import type { KaraokeFiesta } from '#lib/bindings/KaraokeFiesta.ts';
 /**
  * La parte del puente que solo usan pantallas que se cargan aparte del arranque:
  * agregados, copia de seguridad, edición, privacidad e IA. Vive aquí, y no en
@@ -66,6 +67,15 @@ export function fiestaEncender(activo: boolean): Promise<EstadoFiesta> {
   return call<EstadoFiesta>('fiesta_encender', { activo });
 }
 
+/** Turno de karaoke: termina el que cantaba y suena el siguiente. */
+export function fiestaTurnoSiguiente(): Promise<EstadoFiesta> {
+  return call<EstadoFiesta>('fiesta_turno_siguiente');
+}
+
+export function fiestaTurnoQuitar(id: number): Promise<EstadoFiesta> {
+  return call<EstadoFiesta>('fiesta_turno_quitar', { id });
+}
+
 export function fiestaRegenerarQr(): Promise<EstadoFiesta> {
   return call<EstadoFiesta>('fiesta_regenerar_qr');
 }
@@ -82,8 +92,23 @@ export function fiestaResolverSugerencia(
   return call<EstadoFiesta>('fiesta_resolver_sugerencia', { id, aceptar, bloquear });
 }
 
+/** El karaoke de la fiesta que suena: quién canta y de quién es cada línea. */
+export function fiestaKaraoke(): Promise<KaraokeFiesta | null> {
+  return call<KaraokeFiesta | null>('fiesta_karaoke');
+}
+
+/** Copia un texto al portapapeles del sistema (el del webview no tiene permiso). */
+export function copiarAlPortapapeles(texto: string): Promise<void> {
+  return call<void>('portapapeles_copiar', { texto });
+}
+
 export function alCambiarFiesta(cada: () => void): Promise<UnlistenFn> {
   return escuchar<null>('fiesta:cambio', () => cada());
+}
+
+/** Una reacción de un invitado: 0 aplauso, 1 fuego, 2 corazón, 3 risa. */
+export function alReaccionFiesta(cada: (tipo: number) => void): Promise<UnlistenFn> {
+  return escuchar<number>('fiesta:reaccion', cada);
 }
 
 // --- Copia a dispositivos externos ----------------------------------------

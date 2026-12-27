@@ -5,6 +5,8 @@
   todo está apagado.
 -->
 <script lang="ts">
+  import { tick, untrack } from 'svelte';
+  import { resaltePrivacidad } from '#lib/core/irPrivacidad.svelte.ts';
   import { privacidad, SERVICIOS_EN_LINEA } from '#lib/core/privacidad.svelte.ts';
   import ClaveServicio from '#lib/ui/privacidad/ClaveServicio.svelte';
   import { textos } from '#lib/i18n/index.ts';
@@ -12,12 +14,33 @@
 
   const t = textos.ajustes;
   const a = textosAparte.privacidad;
+
+  /*
+   * Al llegar desde «Ir a privacidad», el ajuste que hace falta se resalta un
+   * momento y recibe el foco; si antes hay que encender el general, también se
+   * resalta ese. Se consume al llegar: volver a la sección a mano no lo repite.
+   */
+  let resaltados = $state<string[]>([]);
+  let seccion = $state<HTMLElement>();
+  $effect(() => {
+    const ajuste = resaltePrivacidad.ajuste;
+    if (!ajuste || !seccion) return;
+    resaltePrivacidad.ajuste = null;
+    const general = untrack(() => privacidad.politica.general);
+    resaltados = ajuste !== 'general' && !general ? ['general', ajuste] : [ajuste];
+    void tick().then(() => {
+      const fila = seccion?.querySelector<HTMLElement>(`[data-ajuste="${ajuste}"]`);
+      fila?.scrollIntoView({ block: 'center' });
+      fila?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+    });
+    setTimeout(() => (resaltados = []), 2600);
+  });
 </script>
 
-<section id="privacidad" aria-labelledby="t-privacidad">
+<section id="privacidad" aria-labelledby="t-privacidad" bind:this={seccion}>
   <h2 id="t-privacidad">{t.privacidad}</h2>
   <p>{a.privacidadAyuda}</p>
-  <label class="ajuste">
+  <label class="ajuste" data-ajuste="general" class:resaltado={resaltados.includes('general')}>
     <span class="rotulo">{a.conexion}<small>{a.conexionAyuda}</small></span>
     <input
       type="checkbox"
@@ -29,7 +52,11 @@
   <ul class="servicios" class:apagado={!privacidad.politica.general}>
     {#each SERVICIOS_EN_LINEA as servicio (servicio)}
       <li>
-        <label class="ajuste">
+        <label
+          class="ajuste"
+          data-ajuste={servicio}
+          class:resaltado={resaltados.includes(servicio)}
+        >
           <span class="rotulo">
             {a.servicios[servicio].nombre}<small>{a.servicios[servicio].envia}</small>
           </span>
@@ -73,6 +100,18 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--ns-espacio-4);
+  }
+
+  /* Recién llegado desde «Ir a privacidad»: un fondo de acento que se apaga solo. */
+  .ajuste {
+    margin: calc(var(--ns-espacio-2) * -1);
+    padding: var(--ns-espacio-2);
+    border-radius: var(--ns-radio-sm);
+    transition: background-color var(--ns-duracion-media) var(--ns-curva);
+  }
+
+  .ajuste.resaltado {
+    background: color-mix(in srgb, var(--m3c-primary) 14%, transparent);
   }
 
   .rotulo {

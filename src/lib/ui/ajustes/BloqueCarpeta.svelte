@@ -212,4 +212,10 @@
     background: var(--m3c-primary);
     color: var(--m3c-on-primary);
   }
+
+  /* Relleno también al pasar por encima: si no, el texto deja de leerse. */
+  .boton.relleno:hover:not(:disabled) {
+    background: var(--m3c-primary);
+    filter: brightness(1.06);
+  }
 </style>

@@ -12,6 +12,10 @@ pub mod rendezvous;
 /// Identidad de ejecutables locales consultada sin abrir consola.
 pub mod procesos_windows;
 
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
+/// Lista nativa de ejecutables en marcha, igual en todos los sistemas.
+pub mod procesos;
+
 #[cfg(unix)]
 mod unix;
 #[cfg(unix)]

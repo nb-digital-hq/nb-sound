@@ -1,10 +1,12 @@
 # Bibliotecas NB compartidas
 
-Exportación reproducible de nb-protocol y nb-capability desde NB Hub.
+Exportación reproducible de nb-protocol, nb-capability, nb-backup y nb-suite desde NB Hub.
 Fuente canónica: nb-hub-workspace. Licencia: Apache 2.0, incluida en LICENSE.
 
-No editar estos archivos manualmente. Regenerar desde scripts/shared-export.mjs
-del proyecto canónico y revisar el cambio del bundle_id.
+nb-suite viaja con las características `copias` y `hub` (contrato de integración 1.1).
+
+No editar estos archivos manualmente. Regenerar con scripts/vendorizar-nb-shared.mjs
+de NB Capital a partir del proyecto canónico y revisar el cambio del bundle_id.
 
 Verificar desde cualquier carpeta con node <ruta-del-bundle>/verify.mjs.
 No requiere el checkout de Hub para verificar o compilar sus dependencias.

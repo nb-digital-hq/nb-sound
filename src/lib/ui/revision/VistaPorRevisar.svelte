@@ -28,13 +28,14 @@
   } from '#lib/core/ipc/index.ts';
   import { duracionLarga } from '#lib/core/formato.ts';
   import { notificar } from '#lib/core/notificaciones.svelte.ts';
+  import { textosAparte } from '#lib/i18n/aparte.ts';
   import { textos } from '#lib/i18n/index.ts';
   import EstadoVacio from '#lib/ui/EstadoVacio.svelte';
   import Icon from '#lib/ui/Icon.svelte';
   import type { NombreDeIcono } from '#lib/ui/iconos.ts';
   import MenuAcciones, { type Accion } from '#lib/ui/MenuAcciones.svelte';
 
-  const t = textos.porRevisar;
+  const t = textosAparte.porRevisar;
 
   type Grupo = keyof typeof t.grupos;
   /** Qué hace la acción principal de las filas de un grupo. */
@@ -802,6 +803,12 @@
     border-color: var(--m3c-error);
     background: var(--m3c-error);
     color: var(--m3c-on-error);
+  }
+
+  /* Relleno también al pasar por encima: si no, el texto deja de leerse. */
+  .boton.destructivo:hover:not(:disabled) {
+    background: var(--m3c-error);
+    filter: brightness(1.06);
   }
 
   .grupo-cabecera .boton.destructivo {

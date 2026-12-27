@@ -12,9 +12,9 @@ las salidas crudas de los modelos de análisis, fotograma a fotograma, ocupa má
 
 ## Alternativas consideradas
 
-* **Un ORM o acceso desde el webview.** Rechazada: el dueño de los datos tiene que ser uno solo y las reglas de
+- **Un ORM o acceso desde el webview.** Rechazada: el dueño de los datos tiene que ser uno solo y las reglas de
   transacción no se pueden imponer desde la interfaz.
-* **Guardar las salidas crudas del análisis.** Rechazada: multiplica la base por veinte sin que nadie las lea.
+- **Guardar las salidas crudas del análisis.** Rechazada: multiplica la base por veinte sin que nadie las lea.
 
 ## Decisión
 

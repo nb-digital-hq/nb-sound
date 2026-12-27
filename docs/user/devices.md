@@ -25,11 +25,19 @@ antiguos. NB Sound copia con nombres válidos para FAT32 y exFAT y escribe una l
 
 ## Modo fiesta
 
-Tus invitados escanean un código y sugieren canciones desde el navegador de su teléfono, sin instalar nada; ven la
-página en el idioma de su teléfono.
+Tus invitados escanean un código y participan desde el navegador de su teléfono, sin instalar nada; ven la página en el
+idioma de su teléfono. Con NB Sound Mobile pueden entrar desde la app.
 
-* Tú apruebas, descartas o bloqueas cada sugerencia, o activas "Encolar sugerencias automáticamente".
-* Las sugerencias entran al final de la cola: nunca interrumpen lo que suena.
-* Los invitados no pueden descargar música, ver tu historial ni tocar el reproductor.
-* Solo funciona mientras está encendido; al apagarlo se cierra el puerto y se borran las sesiones. "Rotar QR" invalida
+- Tú apruebas, descartas o bloqueas cada sugerencia, o activas "Encolar sugerencias automáticamente".
+- Las peticiones aceptadas suenan en el orden en que llegaron, justo después de la canción actual. Nunca cortan lo que
+  suena.
+- **Dedicatorias:** se escriben al pedir una canción y las lee el locutor, si hay una voz instalada.
+- **Karaoke:** cada quien pide turno con las canciones que ya tienen el instrumental listo, a solas o a dúo. La letra
+  avanza en los teléfonos con el color de quien canta, y en los dúos hay **Batalla de coros**. Si ya se sabe quién canta
+  la canción y son dos voces, a cada participante le toca una; si no, se alternan por partes.
+- **Reacciones y aplausómetro** mientras alguien canta.
+- **A ciegas:** todos responden desde su teléfono, con un marcador común.
+- **Concierto:** los teléfonos se vuelven luces del público.
+- Los invitados no pueden descargar música, ver tu historial ni tocar el reproductor.
+- Solo funciona mientras está encendido; al apagarlo se cierra el puerto y se borran las sesiones. "Rotar QR" invalida
   el código anterior.

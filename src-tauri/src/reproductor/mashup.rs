@@ -113,10 +113,8 @@ impl<B: kira::backend::Backend> Servicio<B> {
             }
             // No hay ni siguiente ni anterior ni karaoke en un mashup.
             Orden::Siguiente | Orden::Anterior | Orden::Karaoke(_) => true,
-            Orden::Mashup { .. }
-            | Orden::Volumen(_)
-            | Orden::Ecualizador(_)
-            | Orden::Normalizar(_) => false,
+            Orden::Mashup { .. } => false,
+            o if o.no_deja_el_modo() => false,
             _ => {
                 self.cortar_mashup();
                 false

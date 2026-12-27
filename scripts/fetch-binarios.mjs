@@ -5,8 +5,8 @@
  * Bajar binarios de espejos que cambian de contenido y de disponibilidad hace que el
  * empaquetado falle según el día. Aquí cada archivo tiene su SHA-256 en
  * `scripts/binarios.json`; si el que llega no coincide, no se extrae nada. Ningún
- * binario entra al repositorio: se dejan en `src-tauri/binarios/`, que está
- * ignorado.
+ * binario entra al repositorio: se dejan en `src-tauri/binarios/` y los modelos en
+ * `src-tauri/modelos/`, ignorados.
  *
  * Uso:
  *   node scripts/fetch-binarios.mjs            descarga lo que falte para esta plataforma
@@ -21,6 +21,7 @@ import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const DESTINO = join(ROOT, 'src-tauri', 'binarios');
+const MODELOS = join(ROOT, 'src-tauri', 'modelos');
 const DESCARGAS = join(DESTINO, '.descargas');
 const manifiesto = JSON.parse(readFileSync(join(ROOT, 'scripts', 'binarios.json'), 'utf8'));
 
@@ -52,9 +53,47 @@ function nombreFinal(nombre) {
   return `${base}-${TRIPLE}${ext}`;
 }
 
+/** Deja en `archivo` lo que dice la entrada; si no es lo fijado, no deja nada y termina. */
+function traer({ nombre, url, sha256: huella }, archivo) {
+  mkdirSync(DESCARGAS, { recursive: true });
+  if (!existsSync(archivo) || sha256(archivo) !== huella) {
+    console.log(`Binarios: descargando ${nombre}`);
+    const r = spawnSync('curl', ['-fsSL', '--retry', '3', '-o', archivo, url], {
+      stdio: 'inherit'
+    });
+    if (r.status !== 0) {
+      console.error(`Binarios: no se pudo descargar ${nombre}`);
+      process.exit(1);
+    }
+  }
+  const real = sha256(archivo);
+  if (real !== huella) {
+    rmSync(archivo);
+    console.error(
+      `Binarios: ${nombre} no coincide con su huella.\n  esperada ${huella}\n  recibida ${real}`
+    );
+    process.exit(1);
+  }
+}
+
 const sello = join(DESTINO, '.sellos.json');
 const sellos = existsSync(sello) ? JSON.parse(readFileSync(sello, 'utf8')) : {};
 let fallos = 0;
+
+// Los modelos se compilan dentro del ejecutable: hacen falta antes que `cargo`.
+for (const modelo of manifiesto.modelos) {
+  const final = join(MODELOS, modelo.nombre);
+  if (existsSync(final) && sha256(final) === modelo.sha256) continue;
+  if (comprobar) {
+    console.error(`Binarios: ${modelo.nombre} falta o no es el fijado. Ejecuta pnpm binarios`);
+    fallos++;
+    continue;
+  }
+  const archivo = join(DESCARGAS, modelo.nombre);
+  traer(modelo, archivo);
+  copyFileSync(archivo, final);
+  console.log(`Binarios: ${modelo.nombre} listo`);
+}
 
 for (const entrada of entradas) {
   const finales = Object.values(entrada.extraer).map(nombreFinal);
@@ -67,26 +106,8 @@ for (const entrada of entradas) {
     continue;
   }
 
-  mkdirSync(DESCARGAS, { recursive: true });
   const archivo = join(DESCARGAS, entrada.url.split('/').pop());
-  if (!existsSync(archivo) || sha256(archivo) !== entrada.sha256) {
-    console.log(`Binarios: descargando ${entrada.nombre}`);
-    const r = spawnSync('curl', ['-fsSL', '--retry', '3', '-o', archivo, entrada.url], {
-      stdio: 'inherit'
-    });
-    if (r.status !== 0) {
-      console.error(`Binarios: no se pudo descargar ${entrada.nombre}`);
-      process.exit(1);
-    }
-  }
-  const real = sha256(archivo);
-  if (real !== entrada.sha256) {
-    rmSync(archivo);
-    console.error(
-      `Binarios: ${entrada.nombre} no coincide con su huella.\n  esperada ${entrada.sha256}\n  recibida ${real}`
-    );
-    process.exit(1);
-  }
+  traer(entrada, archivo);
 
   const tmp = join(DESCARGAS, `${entrada.nombre}-extraido`);
   rmSync(tmp, { recursive: true, force: true });
@@ -112,4 +133,4 @@ for (const entrada of entradas) {
 }
 
 if (fallos > 0) process.exit(1);
-console.log(`Binarios: ${entradas.length} al día para ${PLATAFORMA}.`);
+console.log(`Binarios: ${entradas.length + manifiesto.modelos.length} al día para ${PLATAFORMA}.`);

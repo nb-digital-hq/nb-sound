@@ -17,16 +17,18 @@ Versionado semántico. La versión se cambia a la vez en `package.json`, `src-ta
 
 ## Qué lleva una publicación
 
-* Los paquetes de las tres plataformas, cada uno con su `.sig` minisign ligada a la versión
+- Los paquetes de las tres plataformas, cada uno con su `.sig` minisign ligada a la versión
   (`tauri signer sign --app-version`): el actualizador rechaza un manifiesto que anuncie otra versión.
-* `latest.json`, el manifiesto del actualizador.
-* `NOTAS.md`, la sección de la versión en `CHANGELOG.md`.
-* `nb-sound_<versión>.cdx.json`, el listado de componentes con sus licencias en CycloneDX 1.5
+- `latest.json`, el manifiesto del actualizador.
+- `NOTAS.md`, la sección de la versión en `CHANGELOG.md`.
+- `nb-sound_<versión>.cdx.json`, el listado de componentes con sus licencias en CycloneDX 1.5
   (`node scripts/generate-notices.mjs --cdx`). Dice de qué commit salió.
-* `hub-catalog.json` y su `.sig`, el catálogo para NB Hub ([ADR-016](../adr/016-hub-catalog.md)).
-* Los agregados de esa versión (`karaoke-1.zip`, `analisis-1.zip`, `texto-dj-1.zip`, `aceleracion-linux-1.zip`).
-* `THIRD-PARTY-NOTICES.md`.
-* `SHA256SUMS` con la huella de todo lo anterior y `SHA256SUMS.sig`, su firma Ed25519 con la clave de publicación de
+- `hub-catalog.json` y su `.sig`, el catálogo para NB Hub ([ADR-016](../adr/016-hub-catalog.md)).
+- Los agregados propios que estrene esa versión. `karaoke-1.zip`, `analisis-1.zip`, `texto-dj-1.zip` y
+  `aceleracion-linux-1.zip` están en la 1.0.0 y la aplicación los sigue pidiendo allí: esa publicación no se borra. Los
+  demás modelos vienen de su sitio público.
+- `THIRD-PARTY-NOTICES.md`.
+- `SHA256SUMS` con la huella de todo lo anterior y `SHA256SUMS.sig`, su firma Ed25519 con la clave de publicación de
   NB Digital.
 
 Con todo lo anterior en una carpeta, `scripts/procedencia.mjs` escribe `SHA256SUMS`, lo firma con `openssl` y

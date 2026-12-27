@@ -11,6 +11,7 @@ pub mod carpeta;
 pub mod completar_datos;
 pub mod completar_fondo;
 pub mod correcciones;
+pub mod creditos;
 pub mod duplicados;
 pub mod edicion;
 pub mod emparejador;

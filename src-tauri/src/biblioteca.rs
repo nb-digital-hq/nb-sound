@@ -43,6 +43,27 @@ pub const MAX_RESUMENES: usize = 500;
 /// # Errors
 ///
 /// [`NsError::StorageFailure`] si la consulta falla.
+/// De `ids`, las que tienen el instrumental del karaoke listo (se pueden cantar).
+pub fn con_instrumental(db: &BaseDeDatos, ids: &[i64]) -> NsResult<std::collections::HashSet<i64>> {
+    if ids.is_empty() {
+        return Ok(std::collections::HashSet::new());
+    }
+    let conn = db.conexion()?;
+    let json = serde_json::to_string(ids).map_err(|_| NsError::Internal)?;
+    let mut s = conn
+        .prepare_cached(
+            "SELECT DISTINCT s.pista_id FROM json_each(?1) j
+             JOIN stems s ON s.pista_id = j.value AND s.estado = 'lista'",
+        )
+        .map_err(|_| NsError::StorageFailure)?;
+    let filas = s
+        .query_map([json], |f| f.get::<_, i64>(0))
+        .map_err(|_| NsError::StorageFailure)?;
+    filas
+        .collect::<Result<_, _>>()
+        .map_err(|_| NsError::StorageFailure)
+}
+
 pub fn resumenes(db: &BaseDeDatos, ids: &[i64]) -> NsResult<Vec<PistaResumen>> {
     let ids = &ids[..ids.len().min(MAX_RESUMENES)];
     if ids.is_empty() {
@@ -164,6 +185,37 @@ impl OrdenPistas {
     }
 }
 
+/// Lo que se le ha preparado a una canción, para listar las que lo tienen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, TS)]
+#[ts(export, export_to = "../../src/lib/bindings/")]
+#[serde(rename_all = "camelCase")]
+pub enum Preparado {
+    /// El instrumental: «Listas para cantar».
+    Cantar,
+    /// La letra a tiempo.
+    Letra,
+    /// Una traducción de la letra, a cualquier idioma.
+    Traducida,
+    /// Quién canta cada parte.
+    Voces,
+}
+
+impl Preparado {
+    fn condicion(self) -> String {
+        let hecho = match self {
+            Self::Cantar => {
+                " AND EXISTS (SELECT 1 FROM stems x WHERE x.pista_id = p.id AND x.estado = 'lista')"
+            }
+            Self::Letra => " AND EXISTS (SELECT 1 FROM letras_tiempos x WHERE x.pista_id = p.id)",
+            Self::Traducida => {
+                " AND EXISTS (SELECT 1 FROM traducciones x WHERE x.pista_id = p.id AND x.vacia = 0)"
+            }
+            Self::Voces => return format!(" AND {}", crate::quien_canta::se_sabe()),
+        };
+        hecho.to_owned()
+    }
+}
+
 /// Qué canciones listar.
 #[derive(Debug, Clone, serde::Deserialize, TS)]
 #[ts(export, export_to = "../../src/lib/bindings/")]
@@ -173,11 +225,15 @@ pub struct ConsultaPistas {
     pub texto: Option<String>,
     pub favoritas: bool,
     pub sin_verificar: bool,
-    /// Solo las que tienen el instrumental listo: "Listas para cantar".
-    /// Opcional para que las consultas que no lo dicen sigan valiendo.
+    /// Sin las versiones creadas en Estudio: de una versión no se saca otra.
     #[serde(default)]
     #[ts(optional)]
-    pub para_cantar: Option<bool>,
+    pub sin_versiones: Option<bool>,
+    /// Solo las que ya tienen hecho todo esto. Opcional para que las consultas que
+    /// no lo dicen sigan valiendo.
+    #[serde(default)]
+    #[ts(optional)]
+    pub con: Option<Vec<Preparado>>,
     #[ts(type = "number | null")]
     pub album_id: Option<i64>,
     #[ts(type = "number | null")]
@@ -208,13 +264,14 @@ fn filtro(c: &ConsultaPistas) -> (String, Vec<rusqlite::types::Value>) {
     if c.favoritas {
         sql.push_str(" AND p.favorita = 1");
     }
+    if c.sin_versiones == Some(true) {
+        sql.push_str(" AND NOT EXISTS (SELECT 1 FROM versiones v WHERE v.pista_id = p.id)");
+    }
     if c.sin_verificar {
         sql.push_str(" AND p.verificada = 0");
     }
-    if c.para_cantar == Some(true) {
-        sql.push_str(
-            " AND EXISTS (SELECT 1 FROM stems s WHERE s.pista_id = p.id AND s.estado = 'lista')",
-        );
+    for x in c.con.iter().flatten() {
+        sql.push_str(&x.condicion());
     }
     if let Some(a) = c.album_id {
         sql.push_str(" AND p.album_id = ?");
@@ -390,7 +447,8 @@ mod pruebas_lista {
             texto: None,
             favoritas: false,
             sin_verificar: false,
-            para_cantar: None,
+            sin_versiones: None,
+            con: None,
             album_id: None,
             artista_id: None,
             orden,
@@ -1083,27 +1141,37 @@ mod pruebas_detalle {
     }
 
     #[test]
-    fn listas_para_cantar_son_solo_las_que_tienen_instrumental() {
+    fn se_listan_las_que_tienen_hecho_lo_que_se_pide() {
         let db = BaseDeDatos::en_memoria().unwrap();
         db.conexion()
             .unwrap()
             .execute_batch(
                 "INSERT INTO pistas (id, titulo, ruta) VALUES (1, 'a', 'a.mp3'), (2, 'b', 'b.mp3'), (3, 'c', 'c.mp3');
                  INSERT INTO stems (pista_id, estado, instrumental) VALUES (2, 'lista', 'b.wav');
-                 INSERT INTO stems (pista_id, estado) VALUES (3, 'pendiente');",
+                 INSERT INTO stems (pista_id, estado) VALUES (3, 'pendiente');
+                 INSERT INTO quien_canta (pista_id, personas, partes, origen, version)
+                   VALUES (2, '[]', '[]', 'voz', 1), (3, '[]', '[]', 'voz', 1);",
             )
             .unwrap();
-        let c = ConsultaPistas {
-            texto: None,
-            favoritas: false,
-            sin_verificar: false,
-            para_cantar: Some(true),
-            album_id: None,
-            artista_id: None,
-            orden: OrdenPistas::TituloAsc,
+        let con = |lo: &[Preparado]| {
+            let c = ConsultaPistas {
+                texto: None,
+                favoritas: false,
+                sin_verificar: false,
+                sin_versiones: None,
+                con: Some(lo.to_vec()),
+                album_id: None,
+                artista_id: None,
+                orden: OrdenPistas::TituloAsc,
+            };
+            let p = pistas(&db, &c, 0, 10).unwrap();
+            p.pistas.iter().map(|x| x.id).collect::<Vec<_>>()
         };
-        let p = pistas(&db, &c, 0, 10).unwrap();
-        let ids: Vec<i64> = p.pistas.iter().map(|x| x.id).collect();
-        assert_eq!((ids, p.total), (vec![2], 1));
+        assert_eq!(con(&[]), [1, 2, 3]);
+        assert_eq!(con(&[Preparado::Cantar]), [2], "a medias no cuenta");
+        assert_eq!(con(&[Preparado::Voces]), [2, 3]);
+        assert_eq!(con(&[Preparado::Voces, Preparado::Cantar]), [2]);
+        assert!(con(&[Preparado::Letra]).is_empty());
+        assert!(con(&[Preparado::Traducida]).is_empty());
     }
 }

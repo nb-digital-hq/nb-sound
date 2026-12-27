@@ -504,6 +504,7 @@ pub fn completar(
     cruda: &Cruda,
     duracion: f64,
 ) {
+    let _ = super::creditos::guardar_etiquetas(e.db, pista, ruta);
     let red = portadas_red::EnLaRed(e.red);
     let sin = |sql: &str, id: i64| -> bool {
         e.db.conexion()
@@ -544,9 +545,13 @@ pub fn completar(
     if let Some(artista) =
         artista.filter(|id| sin("SELECT imagen_id FROM artistas WHERE id = ?1", *id))
     {
-        if let Some(id) =
-            portadas_red::imagen_artista(&red, &a.artista, e.clave_theaudiodb.as_deref())
-                .and_then(|i| portadas_red::guardar(e.db, e.rutas, &i).ok())
+        if let Some(id) = portadas_red::imagen_artista(
+            &red,
+            &a.artista,
+            e.clave_theaudiodb.as_deref(),
+            crate::concierto::aire::con_cara,
+        )
+        .and_then(|i| portadas_red::guardar(e.db, e.rutas, &i).ok())
         {
             let _ = actualizar(
                 e.db,

@@ -9,30 +9,40 @@
   import { type PistaResumen, pistasResumen, urlPortada } from '#lib/core/ipc/index.ts';
   import { duracionLarga } from '#lib/core/formato.ts';
   import { formatoTiempo, reproductor } from '#lib/core/reproductor.svelte.ts';
+  import { textosAparte } from '#lib/i18n/aparte.ts';
   import { textos } from '#lib/i18n/index.ts';
 
+  import { arrastrar } from './arrastre.ts';
   import Icon from './Icon.svelte';
 
-  const t = textos.cola;
+  const t = textosAparte.cola;
   const i = $derived(reproductor.instantanea);
 
   /** Los datos de cada id de la cola, pedidos por tramos de 500. */
   let datos = $state(new Map<number, PistaResumen>());
   $effect(() => {
-    const faltan = i.cola.filter((id) => !datos.has(id));
+    // Sin seguir los datos: una canción que ya no existe se pediría sin fin.
+    const faltan = i.cola.filter((id) => !untrack(() => datos).has(id));
     if (faltan.length === 0) return;
     void (async () => {
-      const nuevo = new Map(datos);
-      for (let k = 0; k < faltan.length; k += 500) {
-        for (const p of await pistasResumen(faltan.slice(k, k + 500))) nuevo.set(p.id, p);
-      }
-      datos = nuevo;
+      const llegan: PistaResumen[] = [];
+      for (let k = 0; k < faltan.length; k += 500)
+        llegan.push(...(await pistasResumen(faltan.slice(k, k + 500))));
+      datos = new Map([...datos, ...llegan.map((p) => [p.id, p] as const)]);
     })();
   });
 
+  /** Las que pidió el Modo fiesta: se marcan y se pueden quitar juntas. */
+  const deFiesta = $derived(new Set(i.colaFiesta ?? []));
   const total = $derived(i.cola.reduce((s, id) => s + (datos.get(id)?.duracionSeg ?? 0), 0));
 
-  let arrastrada = $state<number | null>(null);
+  /** Sobre qué fila caería la que se arrastra. */
+  let destino = $state<number | null>(null);
+
+  function alCoger(e: PointerEvent, k: number) {
+    if ((e.target as Element).closest('button')) return;
+    arrastrar(e, { lista, sobre: (n) => (destino = n), soltar: (n) => mover(k, n) });
+  }
 
   /*
    * Solo se pintan las filas a la vista, más un margen. Reproducir la biblioteca
@@ -78,14 +88,27 @@
 <section class="panel" aria-label={t.titulo}>
   <header>
     <h2>{t.titulo}</h2>
-    <button
-      type="button"
-      class="boton"
-      disabled={i.cola.length <= 1}
-      onclick={() => reproductor.orden({ tipo: 'vaciar', salvoLaActual: true })}
-    >
-      {t.vaciar}
-    </button>
+    <div class="acciones">
+      {#if deFiesta.size > 0}
+        <button
+          type="button"
+          class="boton"
+          title={t.quitarFiestaDetalle}
+          onclick={() => reproductor.orden({ tipo: 'quitarDeFiesta' })}
+        >
+          <Icon nombre="cerrar" tamano={14} />{t.quitarFiesta(deFiesta.size)}
+        </button>
+      {/if}
+      <button
+        type="button"
+        class="boton"
+        title={t.vaciarDetalle}
+        disabled={i.cola.length <= 1}
+        onclick={() => reproductor.orden({ tipo: 'vaciar', salvoLaActual: true })}
+      >
+        <Icon nombre="borrar" tamano={14} />{t.vaciar}
+      </button>
+    </div>
   </header>
   <div class="fichas">
     <span class="ficha acento">{textos.biblioteca.cuentaPistas(i.cola.length)}</span>
@@ -111,17 +134,10 @@
         <li
           class="fila"
           class:actual
-          class:destino={arrastrada !== null && arrastrada !== k}
-          draggable="true"
+          class:destino={destino === k}
+          data-lugar={k}
           onkeydown={(e) => alPulsar(e, k)}
-          ondragstart={() => (arrastrada = k)}
-          ondragend={() => (arrastrada = null)}
-          ondragover={(e) => e.preventDefault()}
-          ondrop={(e) => {
-            e.preventDefault();
-            if (arrastrada !== null) mover(arrastrada, k);
-            arrastrada = null;
-          }}
+          onpointerdown={(e) => alCoger(e, k)}
         >
           <span class="asa" aria-hidden="true"><Icon nombre="menu" tamano={16} /></span>
           <span class="portada" aria-hidden="true">
@@ -137,6 +153,8 @@
               <span class="texto-titulo">{p?.titulo ?? ''}</span>
               {#if actual}
                 <span class="insignia">{reproductor.sonando ? t.sonando : t.pausada}</span>
+              {:else if deFiesta.has(id)}
+                <span class="insignia fiesta">{t.deFiesta}</span>
               {/if}
             </span>
             <span class="sub">{p ? `${p.artista} · ${p.album}` : ''}</span>
@@ -171,6 +189,23 @@
 </section>
 
 <style>
+  .acciones {
+    display: flex;
+    gap: var(--ns-espacio-2);
+  }
+
+  .acciones .boton {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ns-espacio-1);
+  }
+
+  .insignia.fiesta {
+    border-color: transparent;
+    background: var(--m3c-tertiary-container);
+    color: var(--m3c-on-tertiary-container);
+  }
+
   .panel {
     display: flex;
     flex-direction: column;
@@ -178,11 +213,8 @@
     width: min(26rem, 90vw);
     max-height: min(32rem, 70vh);
     padding: var(--ns-espacio-3);
-    border: 1px solid var(--m3c-outline-variant);
-    border-radius: var(--ns-radio-lg);
-    background: var(--m3c-surface-container-high);
+    /* Sin marco propio: es el contenido de la barra expandida (BarraReproduccion). */
     color: var(--m3c-on-surface);
-    box-shadow: var(--m3-elevation-3, none);
   }
 
   header {

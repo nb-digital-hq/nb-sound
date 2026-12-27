@@ -17,7 +17,9 @@ pub mod biblioteca;
 pub mod capacidades_compartidas;
 pub mod catalogo;
 pub mod cola;
+pub mod cola_de_letra;
 pub mod comandos;
+pub mod concierto;
 pub mod controles_sistema;
 pub mod copia_dispositivo;
 pub mod copia_seguridad;
@@ -27,6 +29,7 @@ pub mod descubrir;
 pub mod dj;
 pub mod enlace_hub;
 pub mod error;
+pub mod estudio;
 pub mod explorador;
 pub mod fiesta;
 pub mod frecuencia_compartida;
@@ -40,10 +43,12 @@ pub mod inteligencia_lirica;
 pub mod inteligencia_musical;
 pub mod karaoke;
 pub mod letras;
+pub mod locutor;
 pub mod mashup;
 pub mod medicion;
 pub mod modo_seguro;
 pub mod movil;
+pub mod musico;
 pub mod net;
 pub mod onnx;
 pub mod paths;
@@ -53,15 +58,23 @@ pub mod portadas;
 pub mod preferencias;
 pub mod prioridad;
 pub mod privacidad;
+pub mod quien_canta;
+pub mod radio;
 pub mod rasgos;
 pub mod reproductor;
+pub mod romanizar;
 pub mod secrets;
 pub mod security;
 pub mod sorpresa;
+pub mod suite;
 pub mod telemetry;
 pub mod titulos;
+pub mod traduccion;
 pub mod ventana;
+pub mod versos;
 pub mod vigia_hub;
+#[cfg(target_os = "linux")]
+mod webkit_danos;
 
 use std::sync::Arc;
 
@@ -83,6 +96,19 @@ pub struct Estado {
     pub karaoke: karaoke::Karaoke,
     /// La cola de letras con tiempos (ADR-020).
     pub letras: inteligencia_lirica::servicio::Letras,
+    /// La traducción local de letras.
+    pub traduccion: traduccion::servicio::Traductor,
+    /// Quién canta cada parte (ADR-028).
+    pub voces: quien_canta::servicio::Voces,
+    /// La búsqueda por lo que dicen las letras.
+    pub versos: versos::servicio::Buscador,
+    pub versiones: estudio::versiones::Versiones,
+    pub musico: musico::servicio::Musico,
+    /// El concierto virtual (ADR-027).
+    pub concierto: concierto::servicio::Concierto,
+    /// El sonido que se pone solo por salida y por género.
+    pub reglas: estudio::reglas::Reglas,
+    pub mesa: Arc<estudio::mesa::Mesa>,
     pub dj: dj::director::Director,
     /// DJ Mashups (ADR-018).
     pub mashups: mashup::servicio::Mashups,
@@ -96,6 +122,12 @@ pub struct Estado {
     pub carpeta_propuesta: std::sync::Mutex<Option<std::path::PathBuf>>,
     /// La ronda de A ciegas: vive en memoria.
     pub a_ciegas: Arc<std::sync::Mutex<a_ciegas::Juego>>,
+    /// El locutor de la radio (ADR-022).
+    pub locutor: locutor::servicio::Locutor,
+    /// Las emisoras en vivo vistas en esta sesión (ADR-021).
+    pub radio_vistas: comandos::EmisorasVistas,
+    /// El buzón del tablero de NB Hub y el árbitro del mando (ADR-023).
+    pub tablero: suite::tablero::Tablero,
 }
 
 /// Atiende las peticiones de "pausar y preparar" del reproductor con las colas
@@ -164,17 +196,21 @@ struct OyenteTauri {
     controles: Arc<std::sync::OnceLock<controles_sistema::ControlesSistema>>,
     movil: movil::Puente,
     fiesta: Arc<fiesta::ServidorFiesta>,
+    tablero: suite::tablero::Tablero,
+    reglas: estudio::reglas::Reglas,
 }
 
 impl reproductor::Oyente for OyenteTauri {
     fn instantanea(&self, i: &reproductor::Instantanea) {
         use tauri::Emitter;
         let _ = self.app.emit("reproductor:instantanea", i);
+        self.reglas.suena(i.pista_id);
         if let Some(c) = self.controles.get() {
             c.actualizar(i);
         }
         self.movil.publicar(i);
-        self.fiesta.actualizar_sonando_id(i.pista_id);
+        self.fiesta.actualizar_desde(i);
+        self.tablero.actualizar(i);
     }
 
     fn aviso(&self, a: &reproductor::AvisoReproductor) {
@@ -194,7 +230,13 @@ pub fn run() {
     let instalacion = instalacion_administrada::abrir()
         .expect("no se pudo adquirir el permiso de uso de la instalación");
     let recursos_administrados = instalacion.as_ref().map(|i| i.recursos.clone());
-    let rutas = Rutas::resolver().expect("el sistema no ofrece un directorio de datos utilizable");
+    let mut rutas =
+        Rutas::resolver().expect("el sistema no ofrece un directorio de datos utilizable");
+    // El almacén único de modelos de la suite, antes de que nadie clone las rutas (ADR-023).
+    suite::modelos::adoptar(&mut rutas);
+    // La señal de instalación para las demás apps de la suite.
+    suite::presencia::anunciar();
+    let rutas = rutas;
     let Some(_instancia) =
         enlace_hub::adquirir_instancia(&rutas).expect("no se pudo proteger la instancia de Sound")
     else {
@@ -312,11 +354,111 @@ pub fn run() {
     // reproductor (una canción en pausa esperando su letra sigue sola).
     let aviso_letras = Arc::clone(&ventana);
     let al_reproductor = Arc::clone(&buzon_karaoke);
+    // La traducción de letras: avisa a la vista de Letras y sigue sola cuando
+    // Letras termina una letra que esperaba.
+    let aviso_traduccion = Arc::clone(&ventana);
+    let servicio_traduccion =
+        traduccion::servicio::Traductor::arrancar(db.clone(), rutas.clone(), move |pista| {
+            use tauri::Emitter;
+            if let Some(app) = aviso_traduccion.get() {
+                let _ = app.emit("traduccion:cambio", pista);
+            }
+        });
+    let aviso_versos = Arc::clone(&ventana);
+    let servicio_versos =
+        versos::servicio::Buscador::arrancar(db.clone(), rutas.clone(), move || {
+            use tauri::Emitter;
+            if let Some(app) = aviso_versos.get() {
+                let _ = app.emit("versos:cambio", ());
+            }
+        });
+    // Studio: el sonido que se dejó puesto y la cola de versiones.
+    match estudio::control::leer(&db) {
+        Ok(s) => estudio::control::aplicar(&estudio::vivo::compartido(), &s),
+        Err(e) => tracing::warn!(codigo = e.code(), "no se pudo leer el sonido de Studio"),
+    }
+    let aviso_reglas = Arc::clone(&ventana);
+    let reglas =
+        estudio::reglas::Reglas::arrancar(db.clone(), estudio::vivo::compartido(), move || {
+            use tauri::Emitter;
+            if let Some(app) = aviso_reglas.get() {
+                let _ = app.emit("estudio:automatico", ());
+            }
+        });
+    reglas.vigilar_salida();
+    let reglas_setup = reglas.clone();
+    let aviso_versiones = Arc::clone(&ventana);
+    let servicio_versiones =
+        estudio::versiones::Versiones::arrancar(db.clone(), rutas.clone(), move |a| {
+            use tauri::Emitter;
+            let Some(app) = aviso_versiones.get() else {
+                return;
+            };
+            match a {
+                estudio::versiones::Aviso::Progreso(p) => {
+                    let _ = app.emit("versiones:progreso", p);
+                }
+                estudio::versiones::Aviso::Cambio(pista) => {
+                    let _ = app.emit("versiones:cambio", pista);
+                    if pista.is_some() {
+                        let _ = app.emit("biblioteca:cambio", ());
+                    }
+                }
+            }
+        });
+    let aviso_musico = Arc::clone(&ventana);
+    let servicio_musico = musico::servicio::Musico::arrancar(
+        db.clone(),
+        rutas.clone(),
+        servicio_versiones.clone(),
+        move |a| {
+            use tauri::Emitter;
+            let Some(app) = aviso_musico.get() else {
+                return;
+            };
+            let _ = match a {
+                musico::servicio::Aviso::Progreso(p) => app.emit("musico:progreso", p),
+                musico::servicio::Aviso::Cambio(pista) => app.emit("musico:cambio", pista),
+            };
+        },
+    );
+    let aviso_concierto = Arc::clone(&ventana);
+    let servicio_concierto = concierto::servicio::Concierto::nuevo(
+        db.clone(),
+        rutas.clone(),
+        servicio_versiones.clone(),
+        move |a| {
+            use tauri::Emitter;
+            let Some(app) = aviso_concierto.get() else {
+                return;
+            };
+            let _ = match a {
+                concierto::servicio::Aviso::Progreso(p) => app.emit("concierto:progreso", p),
+                concierto::servicio::Aviso::Guion(pista) => app.emit("concierto:guion", pista),
+            };
+        },
+    );
+    let aviso_voces = Arc::clone(&ventana);
+    let servicio_voces = quien_canta::servicio::Voces::arrancar(
+        db.clone(),
+        rutas.clone(),
+        servicio_versiones.clone(),
+        move |pista, acabo| {
+            use tauri::Emitter;
+            if let Some(app) = aviso_voces.get() {
+                let _ = app.emit("quien-canta:cambio", (pista, acabo));
+            }
+        },
+    );
+    let traductor_letras = servicio_traduccion.clone();
     let servicio_letras =
         inteligencia_lirica::servicio::Letras::arrancar(db.clone(), rutas.clone(), move |lista| {
             use tauri::Emitter;
             if let Some(app) = aviso_letras.get() {
                 let _ = app.emit("letras:cambio", ());
+            }
+            if let Some(pista) = lista {
+                traductor_letras.letra_lista(pista);
             }
             if let (Some(pista), Some(b)) = (lista, al_reproductor.get()) {
                 b.enviar(reproductor::Orden::LetraLista(pista));
@@ -397,10 +539,7 @@ pub fn run() {
         fiesta::OpcionesFiesta::default(),
         move |pista_id| {
             if let Some(b) = al_reproductor.get() {
-                b.enviar(reproductor::Orden::Agregar {
-                    ids: vec![pista_id],
-                    justo_despues: false,
-                });
+                b.enviar(reproductor::Orden::AgregarDeFiesta(pista_id));
             }
         },
         move || {
@@ -410,6 +549,11 @@ pub fn run() {
             }
         },
     ));
+    // `fiesta_url` del estado remoto para NB Sound Mobile (ADR-023).
+    {
+        let f = Arc::clone(&servidor_fiesta);
+        movil::fijar_enlace_fiesta(move || f.enlace());
+    }
     let frecuencia_para_ventana = frecuencia_copia.clone();
     let hub_setup = Arc::clone(&servicio_hub);
     let rutas_hub = rutas.clone();
@@ -431,6 +575,9 @@ pub fn run() {
     })
     .expect("no se pudo abrir la carpeta de mashups");
     let (estado_letras, estado_karaoke) = (servicio_letras.clone(), servicio_karaoke.clone());
+    servicio_traduccion.conectar_letras(servicio_letras.clone());
+    let tablero_suite = suite::tablero::Tablero::default();
+    let tablero_setup = tablero_suite.clone();
     let estado = Estado {
         enlace_hub: Arc::clone(&servicio_hub),
         frecuencia_copia,
@@ -443,11 +590,22 @@ pub fn run() {
         agregados: agregados::Gestor::default(),
         karaoke: servicio_karaoke,
         letras: servicio_letras,
+        traduccion: servicio_traduccion,
+        voces: servicio_voces,
+        versos: servicio_versos,
+        musico: servicio_musico,
+        concierto: servicio_concierto,
+        versiones: servicio_versiones,
+        reglas,
+        mesa: Arc::default(),
         dj: director,
         mashups,
         actuaciones: dj::actuacion::Servicio::arrancar(db.clone(), rutas.clone()),
         equipo: equipo.clone(),
         a_ciegas: Arc::default(),
+        locutor: locutor::servicio::Locutor::nuevo(rutas.clone(), db.clone()),
+        radio_vistas: std::sync::Mutex::default(),
+        tablero: tablero_suite.clone(),
         sorpresa: sorpresa::Sorpresa::default(),
         carpeta_propuesta: std::sync::Mutex::new(None),
     };
@@ -475,6 +633,8 @@ pub fn run() {
             // La ventana vuelve como se dejó, encajada en los monitores de ahora.
             // Sigue oculta hasta que la interfaz se pinta: no se la ve saltar.
             if let Some(principal) = app.get_webview_window("main") {
+                #[cfg(target_os = "linux")]
+                webkit_danos::componer_entero(&principal);
                 geometria::restaurar(&principal, &rutas_geometria);
             }
             app.manage(geometria::Ultima::default());
@@ -511,6 +671,9 @@ pub fn run() {
             // Los vectores del DJ, antes de que haga falta pedir una sesión. Aquí y
             // no antes: sin la ruta de ONNX Runtime el modelo no abre.
             dj::embeddings::precalentar(rutas_vectores.clone(), db_vectores.clone());
+            // Las voces del locutor del idioma de la aplicación, si faltan y los
+            // agregados tienen permiso de red.
+            comandos::descargar_voces_del_idioma(app.handle());
             // Sin salida de audio la aplicación sigue abriendo: la biblioteca se ve,
             // y Ajustes dice qué pasa con el sonido.
             let controles = Arc::new(std::sync::OnceLock::new());
@@ -522,6 +685,8 @@ pub fn run() {
                     controles: Arc::clone(&controles),
                     movil: puente.clone(),
                     fiesta: Arc::clone(&fiesta_setup),
+                    tablero: tablero_setup.clone(),
+                    reglas: reglas_setup.clone(),
                 }),
                 equipo.clone(),
                 Box::new(PreparadorApp {
@@ -533,6 +698,33 @@ pub fn run() {
                 Ok(r) => {
                     let b = r.buzon();
                     let _ = buzon_karaoke.set(b.clone());
+                    // La sala de la fiesta: A ciegas para todos y las dedicatorias
+                    // que lee el locutor (ADR-012, ADR-022).
+                    {
+                        let estado_app = app.state::<Estado>();
+                        fiesta_setup.fijar_juego(Arc::clone(&estado_app.a_ciegas));
+                        // Las reacciones de los invitados flotan en la pantalla.
+                        let app_reacciones = app.handle().clone();
+                        let publico = b.clone();
+                        fiesta_setup.fijar_al_reaccionar(move |tipo| {
+                            use tauri::Emitter;
+                            publico.enviar(reproductor::Orden::Concierto(
+                                reproductor::OrdenConcierto::Reaccion,
+                            ));
+                            let _ = app_reacciones.emit("fiesta:reaccion", tipo);
+                        });
+                        let locutor = estado_app.locutor.clone();
+                        let (db_ded, buzon_ded) = (db.clone(), b.clone());
+                        fiesta_setup.fijar_al_dedicar(move |d| {
+                            let (locutor, db, buzon) =
+                                (locutor.clone(), db_ded.clone(), buzon_ded.clone());
+                            let _ = std::thread::Builder::new()
+                                .name("dedicatoria".into())
+                                .spawn(move || {
+                                    locutor::servicio::leer_dedicatoria(&locutor, &db, &buzon, &d);
+                                });
+                        });
+                    }
                     app.manage(r);
                     // Teclas multimedia y el reproductor del escritorio.
                     if let Some(c) = controles_sistema::ControlesSistema::arrancar(
@@ -545,7 +737,81 @@ pub fn run() {
                     }
                     bandeja::poner(app.handle(), b.clone());
                     let ordenes = b.clone();
-                    puente.conectar(move |o| ordenes.enviar(o));
+                    let mando = Arc::clone(&tablero_setup.mando);
+                    // NB Sound Mobile Connect y NB Hub no se pisan (ADR-023).
+                    puente.conectar(move |o| {
+                        let gesto = suite::mando::Gesto::de(&o);
+                        if mando.admitir(
+                            suite::mando::Origen::SoundMobile,
+                            gesto,
+                            std::time::Instant::now(),
+                        ) {
+                            ordenes.enviar(o);
+                        }
+                    });
+                    // La radio pedida desde el teléfono: la misma que desde la
+                    // vista, con su locutor. Y la sesión del DJ: la misma que
+                    // desde su vista, preparada en el director.
+                    let locutor_movil = app.state::<Estado>().locutor.clone();
+                    let buzon_radio = b.clone();
+                    let app_dj = app.handle().clone();
+                    puente.conectar_peticiones(move |r| match r {
+                        movil::PeticionMovil::Sintonizar {
+                            emisora,
+                            reloj,
+                            desfase_min,
+                        } => {
+                            buzon_radio.enviar(reproductor::Orden::Emisora {
+                                id: emisora.id,
+                                reloj: reloj.clone(),
+                                color: emisora.color_acustico.efecto(),
+                            });
+                            locutor_movil.seguir(
+                                emisora,
+                                reloj,
+                                idioma::actual().codigo().to_owned(),
+                                desfase_min,
+                                buzon_radio.clone(),
+                            );
+                        }
+                        movil::PeticionMovil::SalirRadio => {
+                            locutor_movil.parar();
+                            buzon_radio.enviar(reproductor::Orden::SalirRadio);
+                        }
+                        movil::PeticionMovil::Dj {
+                            sesion,
+                            posicion,
+                            desde_seg,
+                            pausado,
+                        } => {
+                            // Preparar la sesión espera al director y a la medida
+                            // del equipo: fuera del hilo del servidor móvil.
+                            let app = app_dj.clone();
+                            let buzon = buzon_radio.clone();
+                            std::thread::spawn(move || {
+                                let estado = app.state::<Estado>();
+                                estado.equipo.medir_con_karaoke(&estado.rutas, false);
+                                if estado.dj.con(move |dj| dj.asegurar(sesion)).is_ok() {
+                                    buzon.enviar(reproductor::Orden::Dj(
+                                        reproductor::OrdenDj::Reproducir {
+                                            sesion,
+                                            posicion,
+                                            desde_seg,
+                                            pausado,
+                                        },
+                                    ));
+                                }
+                            });
+                        }
+                    });
+                    let app_tablero = app.handle().clone();
+                    tablero_setup.arrancar(db.clone(), rutas.clone(), b.clone(), move |ruta| {
+                        use tauri::Emitter;
+                        bandeja::mostrar_ventana(&app_tablero);
+                        if let Some(r) = ruta {
+                            let _ = app_tablero.emit("suite:abrir", r);
+                        }
+                    });
                 }
                 Err(error) => {
                     tracing::error!(codigo = error.code(), "el reproductor no arrancó");
@@ -584,6 +850,9 @@ pub fn run() {
                         std::thread::sleep(std::time::Duration::from_secs(6 * 3600));
                     }
                 });
+            // La traducción básica de letras se descarga sola, como pide el
+            // consentimiento de agregados ya dado; sin él, espera a que se pida.
+            traduccion::servicio::predescargar(app.handle());
             let (d, s) = (db.clone(), Arc::clone(&servidor_movil));
             let _ = std::thread::Builder::new()
                 .name("encender-movil".into())
@@ -610,9 +879,16 @@ pub fn run() {
                         .and_then(|p| portadas::servir(&db, &rutas, p))
                 };
                 let respuesta = match servida {
+                    // `Access-Control-Allow-Origin`: el esquema es de la propia
+                    // aplicación (portada:// o http://portada.localhost en Windows)
+                    // y su origen no es el de la ventana; sin la cabecera, un lienzo
+                    // que pinta la portada queda «contaminado» y no se puede guardar
+                    // (la tarjeta del verso). No hay nada que ocultar a la propia
+                    // ventana, y desde fuera del webview el esquema no existe.
                     Ok((bytes, mime)) => tauri::http::Response::builder()
                         .header("Content-Type", mime)
                         .header("Cache-Control", "max-age=31536000, immutable")
+                        .header("Access-Control-Allow-Origin", "*")
                         .body(bytes),
                     Err(_) => tauri::http::Response::builder()
                         .status(404)
@@ -763,10 +1039,14 @@ pub fn run() {
             comandos::movil_quitar,
             comandos::copia_dispositivo_ejecutar,
             comandos::fiesta_estado,
+            comandos::fiesta_karaoke,
+            comandos::portapapeles_copiar,
             comandos::fiesta_encender,
             comandos::fiesta_regenerar_qr,
             comandos::fiesta_modo_automatico,
             comandos::fiesta_resolver_sugerencia,
+            comandos::fiesta_turno_siguiente,
+            comandos::fiesta_turno_quitar,
             comandos::importacion_progreso,
             comandos::importacion_cancelar,
             comandos::anadir_musica,
@@ -840,6 +1120,118 @@ pub fn run() {
             comandos::mashup_cancelar,
             comandos::mashup_vista,
             comandos::mashup_reproducir,
+            comandos::radio_emisoras,
+            comandos::radio_generar,
+            comandos::radio_convertir,
+            comandos::radio_canciones_para_emisora,
+            comandos::radio_ajustar,
+            comandos::radio_borrar,
+            comandos::radio_sintonizar,
+            comandos::radio_salir,
+            comandos::radio_parrilla,
+            comandos::radio_vivo_buscar,
+            comandos::radio_vivo_favoritas,
+            comandos::radio_vivo_favorita,
+            comandos::radio_vivo_sintonizar,
+            comandos::radio_guardar_titulo,
+            comandos::radio_titulos_guardados,
+            comandos::locutor_voces,
+            comandos::locutor_probar,
+            comandos::locutor_fijar_principal,
+            comandos::locutor_instalar,
+            comandos::locutor_quitar,
+            comandos::locutor_preparar,
+            comandos::reproductor_secciones,
+            comandos::reproductor_sueno,
+            comandos::letras_guardar_tarjeta,
+            comandos::letras_traduccion_auto,
+            comandos::letras_traduccion_cancelar,
+            comandos::traduccion_motores,
+            comandos::traduccion_elegir_motor,
+            comandos::traduccion_elegir_destino,
+            comandos::traduccion_cola,
+            comandos::traduccion_pedir,
+            comandos::traduccion_vaciar,
+            comandos::traduccion_pausar,
+            comandos::traduccion_reintentar,
+            comandos::traduccion_idiomas,
+            comandos::traduccion_borrar,
+            comandos::versos_estado,
+            comandos::versos_buscar,
+            comandos::versos_temas,
+            comandos::versos_de_tema,
+            comandos::versos_emisora,
+            comandos::estudio_estado,
+            comandos::estudio_poner,
+            comandos::estudio_probar,
+            comandos::estudio_curva,
+            comandos::estudio_mirar,
+            comandos::estudio_medidores,
+            comandos::estudio_guardar,
+            comandos::estudio_olvidar,
+            comandos::estudio_correccion,
+            comandos::estudio_reglas,
+            comandos::estudio_regla,
+            comandos::estudio_estilos,
+            comandos::versiones_pedir,
+            comandos::versiones_canciones,
+            comandos::versiones_original,
+            comandos::creditos_pista,
+            comandos::creditos_album,
+            comandos::creditos_corregir,
+            comandos::creditos_buscar,
+            comandos::quien_canta,
+            comandos::quien_canta_cola,
+            comandos::quien_canta_pedir,
+            comandos::quien_canta_cancelar,
+            comandos::quien_canta_pausar,
+            comandos::quien_canta_reintentar,
+            comandos::quien_canta_corregir,
+            comandos::versiones_listar,
+            comandos::versiones_progreso,
+            comandos::versiones_quitar,
+            comandos::versiones_reintentar,
+            comandos::mesa_metronomo,
+            comandos::musico_estado,
+            comandos::musico_pedir,
+            comandos::musico_cancelar,
+            comandos::musico_hoja,
+            comandos::musico_parte,
+            comandos::musico_corregir,
+            comandos::musico_exportar,
+            comandos::musico_exportar_texto,
+            comandos::musico_exportar_pdf,
+            comandos::concierto_artistas,
+            comandos::concierto_armar,
+            comandos::concierto_duraciones,
+            comandos::concierto_empezar,
+            comandos::concierto_cartel,
+            comandos::concierto_guion,
+            comandos::concierto_ir,
+            comandos::concierto_publico,
+            comandos::concierto_salir,
+            comandos::concierto_listas,
+            comandos::concierto_preparar,
+            comandos::concierto_parar,
+            comandos::concierto_preparando,
+            comandos::concierto_banda,
+            comandos::concierto_aire,
+            comandos::concierto_guardar_banda,
+            comandos::concierto_luces,
+            comandos::mesa_abrir,
+            comandos::mesa_cerrar,
+            comandos::mesa_receta,
+            comandos::mesa_tocar,
+            comandos::mesa_buscar,
+            comandos::mesa_estado,
+            comandos::estudio_exportar,
+            comandos::estudio_exportar_cancelar,
+            comandos::suite_estado,
+            comandos::suite_modelos_migrar,
+            comandos::suite_puente,
+            comandos::suite_llave,
+            comandos::dj_conversar,
+            comandos::dj_locutor,
             comandos::mashup_eliminar,
             comandos::mashup_exportar,
             comandos::mashup_progreso,

@@ -1,22 +1,15 @@
 <!--
   @component
-  Ajustes > Reproducción y Apariencia: el ecualizador, la normalización, los
-  temas y las tipografías. Se cargan aparte del arranque (`check-paquete`).
+  Ajustes > Reproducción y Apariencia: la normalización, los temas y las
+  tipografías. Se cargan aparte del arranque (`check-paquete`).
 -->
 <script lang="ts">
   import { DESIGN_STYLE_CATALOG } from '#lib/ui/lenguajes/base/contrato.ts';
   import { GRUPOS_TEMAS } from '#lib/ui/ordenTemas.ts';
   import { aparienciaActual } from '#lib/core/apariencia.svelte.ts';
-  import {
-    type AjustesEcualizador,
-    ecualizador,
-    type PreseleccionEcualizador,
-    preseleccionesEcualizador
-  } from '#lib/core/ipc/index.ts';
   import { reproductor } from '#lib/core/reproductor.svelte.ts';
   import { textosAparte } from '#lib/i18n/aparte.ts';
   import { IDIOMAS, idioma, NOMBRE_DEL_IDIOMA, textos } from '#lib/i18n/index.ts';
-  import MenuSelector from '#lib/ui/MenuSelector.svelte';
   import type { TemaDelCatalogo } from '#lib/ui/temas.ts';
 
   interface Props {
@@ -43,43 +36,6 @@
   async function elegirEscala(e: number) {
     await aparienciaActual.cambiar('escala', e);
     requestAnimationFrame(() => grupoEscala?.scrollIntoView({ block: 'center' }));
-  }
-
-  const BANDAS = ['31', '62', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
-
-  let eq = $state<AjustesEcualizador>({
-    activo: false,
-    preseleccion: 0,
-    bandas: Array(10).fill(0),
-    preamp: 0
-  });
-  let preselecciones = $state<PreseleccionEcualizador[]>([]);
-  $effect(() => {
-    void ecualizador().then((e) => (eq = e));
-    void preseleccionesEcualizador().then((p) => (preselecciones = p));
-  });
-
-  function enviarEq(nuevo: AjustesEcualizador) {
-    eq = nuevo;
-    void reproductor.orden({ tipo: 'ecualizador', ajustes: nuevo });
-  }
-
-  function elegirPreseleccion(indice: string) {
-    if (indice === '') return;
-    const i = Number(indice);
-    const p = preselecciones[i];
-    if (!p) return;
-    enviarEq({ activo: true, preseleccion: i, bandas: [...p.bandasDb], preamp: p.preampDb });
-  }
-
-  // Los deslizadores mandan a la pausa: arrastrar no es una orden por píxel.
-  let espera: ReturnType<typeof setTimeout> | undefined;
-  function moverBanda(k: number, valor: number) {
-    const bandas = [...eq.bandas];
-    bandas[k] = valor;
-    eq = { ...eq, preseleccion: null, bandas };
-    clearTimeout(espera);
-    espera = setTimeout(() => enviarEq(eq), 120);
   }
 
   // Los 100 temas se cargan aparte: no pesan en el arranque (`check-paquete`).
@@ -110,50 +66,6 @@
         onchange={(e) => aparienciaActual.cambiar('seguirEnBandeja', e.currentTarget.checked)}
       />
     </label>
-
-    <h3>{t.ecualizador}</h3>
-    <label class="ajuste interruptor">
-      <span class="rotulo">{t.ecualizadorActivo}</span>
-      <input
-        type="checkbox"
-        role="switch"
-        checked={eq.activo}
-        onchange={(e) => enviarEq({ ...eq, activo: e.currentTarget.checked })}
-      />
-    </label>
-    <div class="ajuste">
-      <span class="rotulo">{t.preseleccion}</span>
-      <MenuSelector
-        deshabilitado={!eq.activo}
-        opciones={[
-          ...(eq.preseleccion === null ? [{ valor: '', etiqueta: t.personalizado }] : []),
-          ...preselecciones.map((p, i) => ({
-            valor: String(i),
-            etiqueta: ta.preseleccionesEq[i] ?? p.nombre
-          }))
-        ]}
-        valor={eq.preseleccion === null ? '' : String(eq.preseleccion)}
-        onchange={elegirPreseleccion}
-      />
-    </div>
-    <div class="bandas" class:apagado={!eq.activo}>
-      {#each eq.bandas as valor, k (k)}
-        <label class="banda">
-          <span class="db">{valor > 0 ? '+' : ''}{valor.toFixed(1)}</span>
-          <input
-            type="range"
-            min="-20"
-            max="20"
-            step="0.1"
-            value={valor}
-            disabled={!eq.activo}
-            aria-label={t.banda(BANDAS[k] ?? '')}
-            oninput={(e) => moverBanda(k, Number(e.currentTarget.value))}
-          />
-          <span class="hz">{BANDAS[k]}</span>
-        </label>
-      {/each}
-    </div>
   </section>
 {/if}
 
@@ -463,40 +375,6 @@
   input[type='checkbox']:focus-visible {
     outline: 2px solid var(--m3c-primary);
     outline-offset: 2px;
-  }
-
-  input[type='range'] {
-    accent-color: var(--m3c-primary);
-  }
-
-  .bandas {
-    display: grid;
-    grid-template-columns: repeat(10, 1fr);
-    gap: var(--ns-espacio-2);
-  }
-
-  .bandas.apagado {
-    opacity: 0.5;
-  }
-
-  .banda {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--ns-espacio-2);
-  }
-
-  .banda input {
-    writing-mode: vertical-lr;
-    direction: rtl;
-    height: 8rem;
-  }
-
-  .db,
-  .hz {
-    color: var(--m3c-on-surface-variant);
-    font-size: var(--ns-texto-xs);
-    font-variant-numeric: tabular-nums;
   }
 
   .temas {

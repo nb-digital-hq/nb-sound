@@ -1,0 +1,6 @@
+# Lo temporal de las pruebas va al disco, dentro de `target/` (lo borra
+# `cargo clean`), y no a /tmp: en este sistema /tmp vive en la RAM y lo que una
+# prueba fallida dejaba allí se quedaba ocupando memoria hasta reiniciar.
+# `build.rs` crea la carpeta.
+[env]
+TMPDIR = { value = "target/tmp", relative = true }

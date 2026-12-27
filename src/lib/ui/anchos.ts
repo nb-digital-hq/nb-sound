@@ -60,7 +60,7 @@ export const BARRA_REPRODUCCION: Readonly<Record<TramoDeBarra, number>> = {
 };
 
 /** Desde qué ancho de la barra superior los botones llevan su nombre. */
-export const BARRA_SUPERIOR_CON_NOMBRES = 920;
+export const BARRA_SUPERIOR_CON_NOMBRES = 1070;
 
 /** El tramo de la barra de reproducción. Mientras no se ha medido, `amplia`. */
 export function tramoReproduccion(px: number): TramoDeBarra {

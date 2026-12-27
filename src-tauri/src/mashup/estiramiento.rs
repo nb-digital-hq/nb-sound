@@ -402,6 +402,27 @@ pub fn transformar(
     {
         return Err(NsError::InvalidInput);
     }
+    transformar_libre(vocoder, izq, der, tempo, semitonos)
+}
+
+/// Como [`transformar`], con los márgenes de Studio: de la mitad al doble de
+/// velocidad y una octava arriba o abajo. Ahí los artefactos se oyen, pero
+/// quien lo pide lo está buscando; los mashups no pasan por aquí.
+///
+/// # Errors
+///
+/// [`NsError::InvalidInput`] fuera de esos márgenes; [`NsError::Internal`] si
+/// el remuestreador falla.
+pub fn transformar_libre(
+    vocoder: &mut Vocoder,
+    izq: &[f32],
+    der: &[f32],
+    tempo: f64,
+    semitonos: i32,
+) -> NsResult<(Vec<f32>, Vec<f32>)> {
+    if !(0.25..=2.0).contains(&tempo) || semitonos.abs() > 12 {
+        return Err(NsError::InvalidInput);
+    }
     if (tempo - 1.0).abs() < 1e-6 && semitonos == 0 {
         return Ok((izq.to_vec(), der.to_vec()));
     }

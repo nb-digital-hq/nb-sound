@@ -39,10 +39,13 @@ use crate::error::{NsError, NsResult};
 #[derive(Debug, Clone, PartialEq)]
 pub enum OrdenDj {
     /// Toca una sesión desde la pista en `posicion` (la de la sesión).
+    /// `pausado` la deja lista sin sonar: la que estaba en pausa en el
+    /// teléfono llega en pausa.
     Reproducir {
         sesion: i64,
         posicion: u32,
         desde_seg: f64,
+        pausado: bool,
     },
     /// La sesión creció (un bloque nuevo): se vuelven a leer sus pistas.
     Recargar(i64),
@@ -100,14 +103,14 @@ const VUELTA_A_TEMPO: f64 = 0.0015;
 struct Proxima {
     desde: usize,
     plan: Plan,
-    indice: usize,
+    pub(super) indice: usize,
     pista: PistaEnCola,
     sonando: Sonando,
 }
 
 struct Mezcla {
     ejecutor: Ejecutor,
-    indice: usize,
+    pub(super) indice: usize,
     sonando: Sonando,
     tecnica: Tecnica,
     progreso: f32,
@@ -119,7 +122,7 @@ pub(super) struct ModoDj {
     sesion: i64,
     pistas: Vec<PistaDj>,
     perfil: Vec<narrativa::Fase>,
-    indice: usize,
+    pub(super) indice: usize,
     sonando: Option<Sonando>,
     pausado: bool,
     /// Desde dónde entró la pista `indice` (0 en la primera o al saltar a una).
@@ -197,8 +200,9 @@ impl<B: kira::backend::Backend> Servicio<B> {
                 sesion,
                 posicion,
                 desde_seg,
+                pausado,
             } => {
-                if let Err(e) = self.entrar_dj(sesion, posicion, desde_seg, false) {
+                if let Err(e) = self.entrar_dj(sesion, posicion, desde_seg, pausado) {
                     self.avisar(e, None);
                 }
             }

@@ -289,6 +289,73 @@ fn hsl(r: u8, g: u8, b: u8) -> (f64, f64, f64) {
     (h / 6.0, s, l)
 }
 
+// --- Modo bilingüe ---------------------------------------------------------------
+
+/// Lo que el modo bilingüe pone debajo de cada línea, para el teléfono.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Bilingue {
+    /// De dónde salen las líneas: `timed` (las de `timed_lyrics`), `synced` (las de la
+    /// LRC normalizada) o `plain` (las de la plana normalizada).
+    pub fuente: &'static str,
+    /// La romanización de cada línea, si alguna tiene letras no latinas que se sepan pasar.
+    pub romanizadas: Option<Vec<String>>,
+    /// La traducción local (caché del traductor), si ya está hecha.
+    pub traducidas: Option<Vec<String>>,
+}
+
+/// Las líneas que ve el modo bilingüe y su segunda línea. `lineas_con_tiempos` son los
+/// textos de `timed_lyrics` si los hay (tienen prioridad, como en la interfaz).
+///
+/// # Errors
+///
+/// [`NsError::StorageFailure`] si la consulta falla.
+pub fn bilingue(
+    db: &BaseDeDatos,
+    rutas: &crate::paths::Rutas,
+    pista: i64,
+    lineas_con_tiempos: Option<Vec<String>>,
+) -> NsResult<Option<Bilingue>> {
+    let (fuente, lineas) = match lineas_con_tiempos {
+        Some(l) => ("timed", l),
+        None => {
+            let l = de_pista(db, pista)?;
+            if l.sincronizada.is_empty() {
+                ("plain", l.plana)
+            } else {
+                (
+                    "synced",
+                    l.sincronizada.into_iter().map(|x| x.texto).collect(),
+                )
+            }
+        }
+    };
+    if lineas.is_empty() {
+        return Ok(None);
+    }
+    let romanizadas = lineas
+        .iter()
+        .any(|l| crate::romanizar::necesita(l))
+        .then(|| {
+            lineas
+                .iter()
+                .map(|l| crate::romanizar::romanizar(l))
+                .collect::<Vec<_>>()
+        });
+    let traducidas =
+        crate::traduccion::servicio::ya_traducida(db, rutas, pista, &lineas)?.map(|mut t| {
+            t.resize(lineas.len(), String::new());
+            t
+        });
+    if romanizadas.is_none() && traducidas.is_none() {
+        return Ok(None);
+    }
+    Ok(Some(Bilingue {
+        fuente,
+        romanizadas,
+        traducidas,
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

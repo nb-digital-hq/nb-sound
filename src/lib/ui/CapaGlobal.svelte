@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { iniciarSolicitudHub } from '#lib/core/enlace-hub.ts';
   import Avisos from './Avisos.svelte';
+  import ReaccionesFiesta from './dispositivos/ReaccionesFiesta.svelte';
 
   let solicitudHub = $state(false);
   onMount(() => {
@@ -23,6 +24,7 @@
 </script>
 
 <Avisos />
+<ReaccionesFiesta />
 {#if solicitudHub}
   {#await import('./hub/AutorizacionHub.svelte') then m}
     <m.default />

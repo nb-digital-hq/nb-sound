@@ -23,6 +23,9 @@ pub struct Rutas {
     pub cache: PathBuf,
     /// Registros de diagnóstico.
     pub registros: PathBuf,
+    /// Dónde viven los agregados: `datos/agregados` o, adoptado el almacén único de la
+    /// suite, `<ruta compartida de modelos>/nb.sound` (ADR-023).
+    pub(crate) agregados: PathBuf,
 }
 
 impl Rutas {
@@ -40,6 +43,7 @@ impl Rutas {
         let cache = plataforma::cache().ok_or(NsError::StorageFailure)?;
         Self {
             registros: datos.join("registros"),
+            agregados: datos.join("agregados"),
             datos,
             cache,
         }
@@ -56,6 +60,7 @@ impl Rutas {
             datos: base.join("datos"),
             cache: base.join("cache"),
             registros: base.join("registros"),
+            agregados: base.join("datos").join("agregados"),
         }
         .crear()
     }
@@ -75,7 +80,17 @@ impl Rutas {
     /// Agregados instalados, uno por subcarpeta. **La lista de instalados es esta
     /// carpeta**: quitar uno no puede dejar rastro en otro sitio (ADR-006).
     pub fn agregados(&self) -> PathBuf {
+        self.agregados.clone()
+    }
+
+    /// La carpeta propia de agregados, dentro de los datos de NB Sound.
+    pub fn agregados_propios(&self) -> PathBuf {
         self.datos.join("agregados")
+    }
+
+    /// Pasa a usar otra carpeta de agregados (el almacén único de modelos de la suite).
+    pub fn usar_agregados_en(&mut self, carpeta: PathBuf) {
+        self.agregados = carpeta;
     }
 
     /// Archivos que esperan en Por revisar. Nunca es una carpeta que el usuario

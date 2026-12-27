@@ -46,6 +46,22 @@ const DIFERENCIAS: [(&str, &str); 2] = [
     ),
 ];
 
+/// Con `NB_CONTRATO_CRUZADO=<carpeta>` guarda lo que el teléfono recibe de verdad,
+/// para que NB Sound Mobile lo lea con sus propios modelos: las doradas solo
+/// prueban lo que el PC dice, la prueba cruzada prueba que el teléfono lo entiende.
+fn exportar(nombre: &str, valor: &Value) {
+    let Some(dir) = std::env::var_os("NB_CONTRATO_CRUZADO") else {
+        return;
+    };
+    let dir = PathBuf::from(dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join(format!("{nombre}.json")),
+        serde_json::to_vec_pretty(valor).unwrap(),
+    )
+    .unwrap();
+}
+
 fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
@@ -232,6 +248,7 @@ fn instantanea(e: &Value) -> Instantanea {
             .iter()
             .map(|p| p["id"].as_i64().unwrap())
             .collect(),
+        cola_fiesta: Vec::new(),
         aleatorio: s["aleatorio"].as_bool().unwrap(),
         repeticion: s["modo_repeticion"].as_str().unwrap().into(),
         volumen: s["volumen"].as_f64().unwrap() as f32 / 100.0,
@@ -246,6 +263,11 @@ fn instantanea(e: &Value) -> Instantanea {
         dj: None,
         ciego: false,
         mashup_id: None,
+        radio: None,
+        tono: None,
+        bucle: None,
+        sueno: None,
+        concierto: None,
     }
 }
 
@@ -577,6 +599,7 @@ fn el_servidor_responde_al_telefono_lo_que_dicen_las_doradas() {
     assert_eq!(pasos.len(), respuestas.len());
     let mut token: Option<String> = None;
     let mut fallos = Vec::new();
+    let mut recibidas = Vec::new();
     for (paso, dorada) in pasos.iter().zip(respuestas) {
         let nombre = paso["nombre"].as_str().unwrap();
         assert_eq!(nombre, dorada["nombre"].as_str().unwrap());
@@ -597,6 +620,7 @@ fn el_servidor_responde_al_telefono_lo_que_dicen_las_doradas() {
                 &json!({"frames": frames}),
                 &mut fallos,
             );
+            recibidas.push(json!({"nombre": nombre, "frames": frames}));
             continue;
         }
         let qr = servidor.token_vigente().unwrap_or_default();
@@ -621,6 +645,9 @@ fn el_servidor_responde_al_telefono_lo_que_dicen_las_doradas() {
         } else {
             json!({"bytes": r.cuerpo.len(), "sha256": hex(&Sha256::digest(&r.cuerpo))})
         };
+        if tipo.contains("json") {
+            recibidas.push(json!({"nombre": nombre, "estado": r.estado, "cuerpo": cuerpo}));
+        }
         let mut avisos = Vec::new();
         let como_referencia = comparar(nombre, &dorada["cuerpo"], &cuerpo, &mut avisos);
         fallos.extend(avisos);
@@ -649,6 +676,7 @@ fn el_servidor_responde_al_telefono_lo_que_dicen_las_doradas() {
         }
     }
     servidor.apagar();
+    exportar("respuestas", &Value::Array(recibidas));
     assert!(
         fallos.is_empty(),
         "diferencias con las respuestas doradas:\n{}",
@@ -664,6 +692,44 @@ fn el_servidor_responde_al_telefono_lo_que_dicen_las_doradas() {
 
 /// Lo que las respuestas doradas no recorren: el estado y la cola que el equipo
 /// empuja solo cuando cambian, y que quitar un teléfono lo echa al momento.
+/// Una instantánea por modo de la barra, en el orden en que el PC los decide;
+/// la última vuelve a la normal para que cada una cambie el estado.
+fn variantes_de_modo(base: &Instantanea) -> Vec<(&'static str, Instantanea)> {
+    let radio = |emisora_id, vivo: Option<&str>| nb_sound_lib::reproductor::EstadoRadio {
+        emisora_id,
+        vivo: vivo.map(str::to_owned),
+        estado_vivo: vivo.map(|_| "sonando".to_owned()),
+        titulo_vivo: vivo.map(|_| "Artista - Tema".to_owned()),
+        emision: None,
+        subtitulo: None,
+    };
+    let mut ciego = base.clone();
+    ciego.ciego = true;
+    let mut vivo = base.clone();
+    vivo.radio = Some(radio(None, Some("u1")));
+    let mut propia = base.clone();
+    propia.radio = Some(radio(Some(1), None));
+    let mut mashup = base.clone();
+    mashup.mashup_id = Some(1);
+    let mut dj = base.clone();
+    dj.dj = Some(nb_sound_lib::reproductor::EstadoDj {
+        sesion_id: 1,
+        posicion: 0,
+        total: 3,
+        entrada_seg: 0.0,
+        salida_seg: Some(180.0),
+        mezcla: None,
+    });
+    vec![
+        ("ciego", ciego),
+        ("vivo", vivo),
+        ("radio", propia),
+        ("mashup", mashup),
+        ("dj", dj),
+        ("normal", base.clone()),
+    ]
+}
+
 #[test]
 fn el_telefono_recibe_los_cambios_y_quitarlo_lo_desconecta() {
     let escenario = leer("escenario.json");
@@ -674,6 +740,13 @@ fn el_telefono_recibe_los_cambios_y_quitarlo_lo_desconecta() {
     std::fs::create_dir_all(&musica).unwrap();
     let db = BaseDeDatos::abrir(&rutas.base_de_datos()).unwrap();
     sembrar(&escenario, &db, &rutas, &musica);
+    db.conexion()
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO radio_vivo_favoritas (uuid, nombre, url, agregada_en)
+             VALUES ('u1', 'Onda Libre', 'https://e.example/s', '2026-01-01');",
+        )
+        .unwrap();
     let puente = Puente::default();
     let inicial = instantanea(&escenario);
     puente.publicar(&inicial);
@@ -763,6 +836,27 @@ fn el_telefono_recibe_los_cambios_y_quitarlo_lo_desconecta() {
         assert_eq!(frames[0]["items"][0]["id"], 102);
         assert_eq!(frames[1]["reproduciendo"], false);
         assert_eq!(frames[1]["pista"]["titulo"], "Sola");
+
+        // Cada modo de la barra del PC llega con su nombre, que es lo que el
+        // teléfono usa para elegir su barra y decir qué suena.
+        let mut modos = Vec::new();
+        for (modo, variante) in variantes_de_modo(&cambio) {
+            puente.publicar(&variante);
+            let frame = loop {
+                let f = siguiente(&mut ws).await;
+                if f["tipo"] == "estado" {
+                    break f;
+                }
+            };
+            assert_eq!(frame["modo"], modo, "el estado dice el modo {modo}");
+            // Con el DJ, dónde va su sesión, para retomarla en el teléfono.
+            assert_eq!(
+                frame["dj"]["sesion_id"].as_i64(),
+                (modo == "dj").then_some(1)
+            );
+            modos.push(frame);
+        }
+        exportar("modos", &Value::Array(modos));
 
         // Quitarlo desde Ajustes cierra su control y su token deja de valer.
         // El servidor corre en su propio runtime: bloquear este no lo detiene.

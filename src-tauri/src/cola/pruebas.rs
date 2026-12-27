@@ -462,3 +462,26 @@ fn el_azar_del_sistema_baraja_sin_perder_filas() {
         assert!((3..=7).contains(&x));
     }
 }
+
+#[test]
+fn quitar_las_de_la_fiesta_deja_la_que_suena_y_el_orden() {
+    let mut c = cola();
+    c.reproducir_cola(vec![f(1), f(9), f(2), f(9), f(3)], 2);
+    c.agregar(f(8), false);
+    assert_eq!(activa(&c), Some(2));
+    let fiesta = [8, 9];
+    assert_eq!(c.quitar_si(|x| fiesta.contains(&x.pista_id)), 3);
+    assert_eq!(ids(&c), vec![1, 2, 3]);
+    assert_eq!(c.indice(), Some(1));
+    assert_eq!(activa(&c), Some(2));
+    assert!(matches!(c.siguiente(), Accion::Reproducir { fila, .. } if fila.pista_id == 3));
+}
+
+#[test]
+fn quitar_si_no_quita_la_que_suena_aunque_cumpla() {
+    let mut c = cola();
+    c.reproducir_cola(vec![f(5), f(6)], 0);
+    assert_eq!(c.quitar_si(|_| true), 1);
+    assert_eq!(ids(&c), vec![5]);
+    assert_eq!(activa(&c), Some(5));
+}

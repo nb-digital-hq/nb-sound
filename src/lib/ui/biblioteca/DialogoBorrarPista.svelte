@@ -6,6 +6,7 @@
 <script lang="ts">
   import { borrarPista } from '#lib/core/ipc/index.ts';
   import { notificar } from '#lib/core/notificaciones.svelte.ts';
+  import { textosAparte } from '#lib/i18n/aparte.ts';
   import { textos } from '#lib/i18n/index.ts';
 
   interface Props {
@@ -16,7 +17,7 @@
   }
 
   let { pistaId, titulo, oneliminada, oncerrar }: Props = $props();
-  const t = textos.biblioteca;
+  const t = textosAparte.borrarPista;
 
   let dialogo: HTMLDialogElement | undefined = $state();
   let cancelar: HTMLButtonElement | undefined = $state();
@@ -39,7 +40,7 @@
       notificar.exito(t.borrada(titulo));
       oneliminada();
     } catch {
-      notificar.error(t.borrarFallo);
+      notificar.error(t.fallo);
     } finally {
       eliminando = false;
     }
@@ -48,8 +49,8 @@
 
 <dialog bind:this={dialogo} onclose={oncerrar} aria-labelledby="titulo-dialogo-borrar">
   <div class="contenido">
-    <h2 id="titulo-dialogo-borrar">{t.confirmarBorrarTitulo}</h2>
-    <p class="detalle">{t.confirmarBorrarDetalle(titulo)}</p>
+    <h2 id="titulo-dialogo-borrar">{t.titulo}</h2>
+    <p class="detalle">{t.detalle(titulo)}</p>
     <div class="acciones-borrado">
       <button
         type="button"
@@ -57,7 +58,7 @@
         disabled={eliminando}
         onclick={() => void ejecutarBorrado(false)}
       >
-        {t.borrarSoloBiblioteca}
+        {t.soloBiblioteca}
       </button>
       <button
         type="button"
@@ -65,12 +66,12 @@
         disabled={eliminando}
         onclick={() => void ejecutarBorrado(true)}
       >
-        {t.borrarTambienArchivo}
+        {t.tambienArchivo}
       </button>
     </div>
     <div class="pie">
       <button type="button" class="boton cancel" bind:this={cancelar} onclick={oncerrar}>
-        {t.cancelar}
+        {textos.biblioteca.cancelar}
       </button>
     </div>
   </div>

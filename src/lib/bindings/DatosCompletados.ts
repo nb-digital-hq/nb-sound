@@ -8,4 +8,8 @@ export type DatosCompletados = {
 /**
  * Se identificó y ahora está verificada.
  */
-identificada: boolean, portada: boolean, letra: boolean, };
+identificada: boolean, portada: boolean, letra: boolean, 
+/**
+ * Quién la canta, la escribió, la produjo…
+ */
+creditos: boolean, };

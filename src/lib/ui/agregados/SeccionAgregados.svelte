@@ -5,6 +5,7 @@
   seguir usando la aplicación. Se carga aparte del arranque.
 -->
 <script lang="ts">
+  import BotonPrivacidad from '#lib/ui/privacidad/BotonPrivacidad.svelte';
   import { type EstadoAgregado, NsError, type Gpu } from '#lib/core/ipc/index.ts';
   import {
     agregadoInstalar,
@@ -39,21 +40,31 @@
   // para poder quitarlo.
   // La aceleración solo se ofrece a quien tiene la tarjeta que aprovecha: son 2 GB
   // que en otro equipo no servirían de nada.
+  // Las voces del locutor tienen su propia sección (Ajustes › Voces).
   const visibles = $derived(
     lista.filter(
-      (a) => a.instalado || (a.publicado && (a.id !== 'aceleracion' || gpu?.acelerador === 'cuda'))
+      (a) =>
+        !a.id.startsWith('voz') &&
+        // Los traductores tienen su propia tarjeta (`SeccionTraduccion`).
+        !a.id.startsWith('traduccion') &&
+        (a.instalado || (a.publicado && (a.id !== 'aceleracion' || gpu?.acelerador === 'cuda')))
     )
   );
 
-  const megas = (bytes: number) => Math.round(bytes / 1_048_576);
+  const megas = (bytes: number) => Math.max(1, Math.round(bytes / 1_048_576));
+
+  /** La descarga chocó con la red apagada: se ofrece ir a encenderla. */
+  let sinRed = $state(false);
 
   async function instalar(a: EstadoAgregado) {
     fallo = null;
+    sinRed = false;
     try {
       await agregadoInstalar(a.id);
     } catch (error) {
       const codigo = error instanceof NsError ? error.code : '';
       fallo = t.errores[codigo] ?? t.error;
+      sinRed = codigo === 'NETWORK_DISABLED';
     }
   }
 
@@ -100,6 +111,9 @@
       {/each}
     </ul>
     {#if fallo}<p role="alert" class="error">{fallo}</p>{/if}
+    {#if sinRed || visibles.some((a) => a.error === 'NETWORK_DISABLED')}
+      <BotonPrivacidad />
+    {/if}
   </section>
 {/if}
 

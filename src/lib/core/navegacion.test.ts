@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { DESTINOS, destinosVisibles, estaActivo, POR_REVISAR } from './navegacion';
 
 describe('destinos de la barra lateral', () => {
-  it('son siete fijos con Ajustes al final, como fija ADR-007', () => {
+  it('son once fijos con Ajustes al final, como fijan ADR-007, ADR-021 y ADR-025 a ADR-027', () => {
     const visibles = destinosVisibles(0);
-    expect(visibles).toHaveLength(7);
+    expect(visibles).toHaveLength(11);
     expect(visibles.at(-1)?.id).toBe('ajustes');
   });
 

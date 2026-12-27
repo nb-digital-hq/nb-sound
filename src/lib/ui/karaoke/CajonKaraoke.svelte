@@ -12,8 +12,6 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { goto } from '$app/navigation';
-  import { estadoBiblioteca } from '#lib/core/estadoVistas.svelte.ts';
   import {
     alCambiarElKaraoke,
     bibliotecaPistas,
@@ -35,10 +33,12 @@
   import { reproductor } from '#lib/core/reproductor.svelte.ts';
   import { textosAparte } from '#lib/i18n/aparte.ts';
   import { textos } from '#lib/i18n/index.ts';
+  import VerLasListas from '#lib/ui/biblioteca/VerLasListas.svelte';
   import Cajon from '#lib/ui/Cajon.svelte';
   import DialogoConfirmar from '#lib/ui/DialogoConfirmar.svelte';
   import Icon from '#lib/ui/Icon.svelte';
   import MenuSelector from '#lib/ui/MenuSelector.svelte';
+  import PracticaKaraoke from './PracticaKaraoke.svelte';
 
   const { oncerrar }: { oncerrar: () => void } = $props();
 
@@ -63,7 +63,7 @@
         texto: null,
         favoritas: false,
         sinVerificar: false,
-        paraCantar: true,
+        con: ['cantar'],
         albumId: null,
         artistaId: null,
         orden: 'tituloAsc'
@@ -99,7 +99,7 @@
       await karaokePreparar([pista.id]);
       await refrescar();
     } catch {
-      notificar.error(textos.reproductor.karaokePreparar);
+      notificar.error(t.noPreparado);
     }
   }
 
@@ -122,7 +122,7 @@
     }
     const n = await karaokePrepararPlaylist(id).catch(() => null);
     if (n === null) {
-      notificar.error(textos.reproductor.karaokePreparar);
+      notificar.error(t.noPreparado);
       return;
     }
     notificar.informacion(t.playlistEnCola(n));
@@ -141,7 +141,7 @@
     confirmarBiblioteca = false;
     const n = await karaokePrepararBiblioteca().catch(() => null);
     if (n === null) {
-      notificar.error(textos.reproductor.karaokePreparar);
+      notificar.error(t.noPreparado);
       return;
     }
     notificar.informacion(t.bibliotecaEnCola(n));
@@ -150,15 +150,8 @@
 
   /** Pausar, reanudar, cancelar o reintentar: la misma forma para las cuatro. */
   async function orden(accion: () => Promise<void>) {
-    await accion().catch(() => notificar.error(textos.reproductor.karaokePreparar));
+    await accion().catch(() => notificar.error(t.noPreparado));
     await refrescar();
-  }
-
-  function verListas() {
-    estadoBiblioteca.vista = 'pistas';
-    estadoBiblioteca.pistas.paraCantar = true;
-    oncerrar();
-    void goto('/biblioteca?vista=pistas&cantar=1');
   }
 </script>
 
@@ -228,6 +221,8 @@
       <p class="nota">{t.nadaSonando}</p>
     {/if}
   </section>
+
+  <PracticaKaraoke />
 
   {#if estado?.instalado}
     <section class="tarjeta" aria-labelledby="k-prep">
@@ -313,9 +308,7 @@
     {/if}
     <div class="botones">
       {#if listas}
-        <button type="button" class="boton" onclick={verListas}>
-          <Icon nombre="biblioteca" tamano={16} />{t.verListas}
-        </button>
+        <VerLasListas con="cantar" {oncerrar} />
       {/if}
       <button type="button" class="boton" onclick={prepararFavoritas}>
         <Icon nombre="favorito" tamano={16} />{t.prepararFavoritas}

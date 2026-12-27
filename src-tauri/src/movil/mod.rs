@@ -12,7 +12,7 @@ mod control;
 mod emparejamiento;
 mod http;
 mod json;
-mod manifiesto;
+pub(crate) mod manifiesto;
 mod mosaico;
 mod repositorio;
 mod tls;
@@ -27,7 +27,7 @@ use std::time::Instant;
 use serde::Serialize;
 use ts_rs::TS;
 
-pub use control::Puente;
+pub use control::{fijar_enlace_fiesta, PeticionMovil, Puente};
 pub use emparejamiento::{huella_token, qr, Qr};
 /// El JSON como lo espera el teléfono; lo usa el arnés de respuestas doradas.
 pub use json::a_bytes as json_del_telefono;

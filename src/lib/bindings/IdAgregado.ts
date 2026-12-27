@@ -3,4 +3,4 @@
 /**
  * Los agregados de ADR-006.
  */
-export type IdAgregado = "karaoke" | "analisis" | "textoDj" | "aceleracion" | "whisperTiny" | "whisperBase" | "whisperSmall" | "whisperMedium" | "whisperLargeV3Turbo";
+export type IdAgregado = "karaoke" | "analisis" | "textoDj" | "aceleracion" | "whisperTiny" | "whisperBase" | "whisperSmall" | "whisperMedium" | "whisperLargeV3Turbo" | "vozEsEs1" | "vozEsEs2" | "vozEsEs3" | "vozEsMx1" | "vozEsMx2" | "vozEnUs1" | "vozEnUs2" | "vozEnUs3" | "vozEnUs4" | "vozEnUs5" | "vozEnGb1" | "vozEnGb2" | "vozEnGb3" | "vozPtBr1" | "vozPtBr2" | "vozPtBr3" | "vozPtPt1" | "traduccionBasica" | "traduccionAmplia" | "traduccionMadlad" | "significado" | "notas" | "voces";

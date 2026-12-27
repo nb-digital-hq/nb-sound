@@ -20,16 +20,16 @@ Digital (NB Books) ya usa Tauri, Rust y Svelte, y el objetivo es que el ecosiste
 
 ## Decisión
 
-| Capa | Elección |
-|---|---|
-| Ventana y sistema | Tauri 2, con `tray-icon`; `protocol-asset` acotado a la caché |
-| Interfaz | SvelteKit 2 con `adapter-static`, Svelte 5 (runas), TypeScript estricto |
-| Diseño | Material 3 con `m3-svelte` y Material Color Utilities ([ADR-008](008-design-system.md)) |
-| Núcleo | Rust (toolchain fijado en `rust-toolchain.toml`, edición 2021), `thiserror`, `tracing`, `serde` |
-| Datos | SQLite con `rusqlite` (`bundled`) y `r2d2` ([ADR-004](004-data-ownership.md)) |
-| Tipos del puente | Generados con `ts-rs`, nunca escritos a mano |
-| Calidad | Biome y Prettier, `rustfmt`, Clippy con `-D warnings`, `cargo-deny`, Vitest |
-| Paquetes | `pnpm` 10 o posterior, Node 22 o posterior |
+| Capa              | Elección                                                                                        |
+| ----------------- | ----------------------------------------------------------------------------------------------- |
+| Ventana y sistema | Tauri 2, con `tray-icon`; `protocol-asset` acotado a la caché                                   |
+| Interfaz          | SvelteKit 2 con `adapter-static`, Svelte 5 (runas), TypeScript estricto                         |
+| Diseño            | Material 3 con `m3-svelte` y Material Color Utilities ([ADR-008](008-design-system.md))         |
+| Núcleo            | Rust (toolchain fijado en `rust-toolchain.toml`, edición 2021), `thiserror`, `tracing`, `serde` |
+| Datos             | SQLite con `rusqlite` (`bundled`) y `r2d2` ([ADR-004](004-data-ownership.md))                   |
+| Tipos del puente  | Generados con `ts-rs`, nunca escritos a mano                                                    |
+| Calidad           | Biome y Prettier, `rustfmt`, Clippy con `-D warnings`, `cargo-deny`, Vitest                     |
+| Paquetes          | `pnpm` 10 o posterior, Node 22 o posterior                                                      |
 
 Complementos de Tauri, todos oficiales: `tauri-plugin-dialog` para los selectores nativos (se usa solo desde Rust:
 ninguna ruta cruza el puente desde el webview) y `tauri-plugin-updater` para las actualizaciones, que solo se usa

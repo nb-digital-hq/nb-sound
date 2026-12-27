@@ -24,11 +24,14 @@ mod alimentador;
 mod banco;
 pub(crate) mod decodificador;
 pub mod ecualizador;
+pub mod efectos;
 pub mod filtro;
 pub mod flac;
+pub mod flujo;
 mod fuente;
 pub(crate) mod limitador;
 pub(crate) mod offline;
+pub mod opus;
 #[cfg(test)]
 pub(crate) mod pruebas;
 pub mod remuestreo;
@@ -43,11 +46,12 @@ use kira::backend::Backend;
 use kira::effect::eq_filter::EqFilterHandle;
 use kira::effect::volume_control::{VolumeControlBuilder, VolumeControlHandle};
 use kira::track::{TrackBuilder, TrackHandle, TrackPlaybackState};
-use kira::{AudioManager, AudioManagerSettings, Decibels, Easing, Tween};
+use kira::{AudioManager, AudioManagerSettings, Decibels, Easing, Frame, Tween};
 
 pub use self::alimentador::PistaEnCola;
 use self::alimentador::{Alimentador, Orden};
-use self::fuente::{Compartido, DatosFuente};
+pub(crate) use self::fuente::Compartido;
+use self::fuente::DatosFuente;
 use crate::error::{NsError, NsResult};
 
 /// Lo que el motor cuenta al resto de la aplicación.
@@ -100,6 +104,8 @@ fn a_decibelios(lineal: f32) -> Decibels {
 /// son exactos: un plato no cambia ninguna muestra de lo que reproduce.
 struct Plato {
     pista: TrackHandle,
+    /// La atenuación del locutor (ducking): a 0 dB en reposo, que es exacto.
+    atenuacion: VolumeControlHandle,
     /// El último volumen pedido, lineal.
     volumen: f32,
     bandas: Vec<EqFilterHandle>,
@@ -115,10 +121,15 @@ impl Plato {
         indice: usize,
         activo: &Arc<AtomicUsize>,
         eventos: &Sender<EventoMotor>,
+        tono: &Arc<efectos::MandoTono>,
     ) -> NsResult<Self> {
         let mut constructor = TrackBuilder::new();
         let (banco, banco_estado) = banco::banco(&ecualizador::BANDAS_HZ, ecualizador::Q);
         let bandas = constructor.add_effect(banco);
+        constructor.add_effect(efectos::Tono {
+            mando: Arc::clone(tono),
+        });
+        let atenuacion = constructor.add_effect(VolumeControlBuilder::new(Decibels::IDENTITY));
         let mut pista = maestra
             .add_sub_track(constructor)
             .map_err(|_| NsError::Internal)?;
@@ -156,6 +167,7 @@ impl Plato {
         )?;
         Ok(Self {
             pista,
+            atenuacion,
             volumen: 1.0,
             bandas,
             banco: banco_estado,
@@ -265,6 +277,25 @@ pub struct Motor<B: Backend = kira::DefaultBackend> {
     estado_campanas: Arc<banco::Estado>,
     preamp: VolumeControlHandle,
     platos: [Plato; 2],
+    /// Las cuñas y las intervenciones del locutor (ADR-021): suenan por encima
+    /// de la música, con el volumen general y sin el ecualizador de los platos.
+    voz: TrackHandle,
+    /// La prueba de una voz (Ajustes › Voces): cuelga de la salida y no de la
+    /// maestra, así suena aunque la música esté en pausa o no haya nada. Sigue el
+    /// volumen general.
+    prueba: TrackHandle,
+    /// Las emisoras en vivo (ADR-021).
+    vivo: TrackHandle,
+    /// El público de un concierto: con la música, dentro de la misma sala.
+    publico: TrackHandle,
+    flujo: Option<Arc<flujo::CompartidoFlujo>>,
+    /// El editor de Studio: cuelga de la salida, como la prueba de una voz, y así
+    /// suena con la cola en pausa y sin la mejora de sonido puesta encima.
+    pista_mesa: TrackHandle,
+    mesa: Option<Arc<crate::estudio::mesa::MandoMesa>>,
+    tono: Arc<efectos::MandoTono>,
+    color: Arc<efectos::MandoColor>,
+    estudio: Arc<crate::estudio::vivo::Mando>,
     /// El plato que suena como "la pista actual"; el otro solo entra en una mezcla.
     activo: Arc<AtomicUsize>,
     tasa_salida: Arc<AtomicU32>,
@@ -281,7 +312,10 @@ impl Motor {
     pub fn nuevo() -> NsResult<Self> {
         // El tamaño de búfer se deja al sistema: medido con 1.024 y 2.048 marcos, el
         // hilo de salida gastaba lo mismo; solo añadía latencia.
-        Self::con(AudioManagerSettings::default())
+        Self::con_estudio(
+            AudioManagerSettings::default(),
+            crate::estudio::vivo::compartido(),
+        )
     }
 }
 
@@ -290,6 +324,15 @@ impl<B: Backend> Motor<B> {
     ///
     /// [`NsError::ComponentUnavailable`] si la salida no se puede abrir.
     pub fn con(ajustes: AudioManagerSettings<B>) -> NsResult<Self> {
+        Self::con_estudio(ajustes, Arc::default())
+    }
+
+    /// Con un mando de Studio propio: el motor que suena usa el de la aplicación;
+    /// los que renderizan para otra cosa, uno apagado.
+    fn con_estudio(
+        ajustes: AudioManagerSettings<B>,
+        estudio: Arc<crate::estudio::vivo::Mando>,
+    ) -> NsResult<Self> {
         let mut gestor = AudioManager::<B>::new(ajustes).map_err(|_| {
             tracing::error!("no se pudo abrir la salida de audio");
             NsError::ComponentUnavailable
@@ -300,6 +343,13 @@ impl<B: Backend> Motor<B> {
         let (banco_maestra, estado_campanas) =
             banco::banco(&ecualizador::BANDAS_HZ, ecualizador::Q);
         let campanas = constructor.add_effect(banco_maestra);
+        let color = Arc::new(efectos::MandoColor::default());
+        constructor.add_effect(efectos::Coloracion {
+            mando: Arc::clone(&color),
+        });
+        constructor.add_effect(crate::estudio::vivo::EnVivo {
+            mando: Arc::clone(&estudio),
+        });
         let tasa_salida = Arc::new(AtomicU32::new(44_100));
         constructor.add_effect(limitador::Limitador {
             tasa: Arc::clone(&tasa_salida),
@@ -310,10 +360,26 @@ impl<B: Backend> Motor<B> {
 
         let (tx_eventos, rx_eventos) = mpsc::channel();
         let activo = Arc::new(AtomicUsize::new(0));
+        let tono = Arc::new(efectos::MandoTono::default());
         let platos = [
-            Plato::nuevo(&mut maestra, 0, &activo, &tx_eventos)?,
-            Plato::nuevo(&mut maestra, 1, &activo, &tx_eventos)?,
+            Plato::nuevo(&mut maestra, 0, &activo, &tx_eventos, &tono)?,
+            Plato::nuevo(&mut maestra, 1, &activo, &tx_eventos, &tono)?,
         ];
+        let voz = maestra
+            .add_sub_track(TrackBuilder::new())
+            .map_err(|_| NsError::Internal)?;
+        let vivo = maestra
+            .add_sub_track(TrackBuilder::new())
+            .map_err(|_| NsError::Internal)?;
+        let publico = maestra
+            .add_sub_track(TrackBuilder::new())
+            .map_err(|_| NsError::Internal)?;
+        let pista_mesa = gestor
+            .add_sub_track(TrackBuilder::new())
+            .map_err(|_| NsError::Internal)?;
+        let prueba = gestor
+            .add_sub_track(TrackBuilder::new())
+            .map_err(|_| NsError::Internal)?;
 
         Ok(Self {
             gestor,
@@ -322,6 +388,16 @@ impl<B: Backend> Motor<B> {
             estado_campanas,
             preamp,
             platos,
+            voz,
+            prueba,
+            vivo,
+            publico,
+            flujo: None,
+            pista_mesa,
+            mesa: None,
+            tono,
+            color,
+            estudio,
             activo,
             tasa_salida,
             avisos: tx_eventos,
@@ -344,6 +420,7 @@ impl<B: Backend> Motor<B> {
 
     /// Empieza a reproducir una pista, desde el principio o desde `desde_seg`.
     pub fn reproducir(&mut self, pista: PistaEnCola, desde_seg: f64) {
+        self.callar_mesa();
         self.cancelar_mezcla();
         self.plato().reproducir(pista, desde_seg);
         self.maestra.resume(tween(SUAVE));
@@ -383,6 +460,7 @@ impl<B: Backend> Motor<B> {
     }
 
     pub fn reanudar(&mut self) {
+        self.callar_mesa();
         self.maestra.resume(tween(SUAVE));
     }
 
@@ -394,6 +472,10 @@ impl<B: Backend> Motor<B> {
     /// Volumen lineal de 0 a 1.
     pub fn volumen(&mut self, lineal: f32) {
         self.maestra
+            .set_volume(a_decibelios(lineal.clamp(0.0, 1.0)), tween(SUAVE));
+        self.prueba
+            .set_volume(a_decibelios(lineal.clamp(0.0, 1.0)), tween(SUAVE));
+        self.pista_mesa
             .set_volume(a_decibelios(lineal.clamp(0.0, 1.0)), tween(SUAVE));
     }
 
@@ -592,6 +674,161 @@ impl<B: Backend> Motor<B> {
         activo.sin_bandas(SUAVE, tasa);
     }
 
+    /// Toca una intervención del locutor por encima de lo que suena y atenúa la
+    /// música (o la emisora en vivo) `atenuacion_db` mientras habla. Devuelve
+    /// cuánto dura. La música vuelve con [`Motor::fin_de_voz`].
+    pub fn hablar(&mut self, frames: Arc<[Frame]>, tasa: u32, atenuacion_db: f32) -> Duration {
+        let n = frames.len();
+        let datos = kira::sound::static_sound::StaticSoundData {
+            sample_rate: tasa.max(1),
+            frames,
+            settings: kira::sound::static_sound::StaticSoundSettings::default(),
+            slice: None,
+        };
+        let _ = self.voz.play(datos);
+        self.atenuar(atenuacion_db);
+        Duration::from_secs_f64(n as f64 / f64::from(tasa.max(1)))
+    }
+
+    /// La prueba de una voz: suena siempre (no depende de la pausa de la música) y,
+    /// si hay música, la baja mientras habla. Devuelve cuánto dura.
+    pub fn probar_voz(&mut self, frames: Arc<[Frame]>, tasa: u32, atenuacion_db: f32) -> Duration {
+        let n = frames.len();
+        let datos = kira::sound::static_sound::StaticSoundData {
+            sample_rate: tasa.max(1),
+            frames,
+            settings: kira::sound::static_sound::StaticSoundSettings::default(),
+            slice: None,
+        };
+        let _ = self.prueba.play(datos);
+        self.atenuar(atenuacion_db);
+        Duration::from_secs_f64(n as f64 / f64::from(tasa.max(1)))
+    }
+
+    /// Baja la música para el locutor, con una rampa como la de una emisora.
+    pub fn atenuar(&mut self, atenuacion_db: f32) {
+        let db = (-atenuacion_db.abs()).max(-40.0);
+        let rampa = Tween {
+            duration: Duration::from_millis(350),
+            easing: Easing::OutPowi(2),
+            ..Default::default()
+        };
+        for p in &mut self.platos {
+            p.atenuacion.set_volume(Decibels(db), rampa);
+        }
+        if let Some(f) = &self.flujo {
+            let lineal = 10f32.powf(db / 20.0);
+            f.atenuacion.store(lineal.to_bits(), Ordering::Relaxed);
+        }
+    }
+
+    /// El locutor terminó: la música vuelve a su nivel, a 0 dB exactos.
+    pub fn fin_de_voz(&mut self) {
+        let rampa = Tween {
+            duration: Duration::from_millis(600),
+            easing: Easing::InPowi(2),
+            ..Default::default()
+        };
+        for p in &mut self.platos {
+            p.atenuacion.set_volume(Decibels::IDENTITY, rampa);
+        }
+        if let Some(f) = &self.flujo {
+            f.atenuacion.store(0, Ordering::Relaxed);
+        }
+    }
+
+    /// Transpone lo que suena, en semitonos (karaoke). 0 es la identidad exacta.
+    pub fn tono(&self, semitonos: f32) {
+        self.tono.fijar(semitonos);
+    }
+
+    #[must_use]
+    pub fn semitonos(&self) -> f32 {
+        self.tono.semitonos()
+    }
+
+    /// Toca lo que hay abierto en el editor de Studio. Quien llama pausa antes la
+    /// música; al volver a sonar esta, el editor se calla solo.
+    pub fn mesa(&mut self, m: Arc<crate::estudio::mesa::MandoMesa>) {
+        if !self.mesa.as_ref().is_some_and(|x| Arc::ptr_eq(x, &m)) {
+            if let Some(v) = self.mesa.take() {
+                v.cerrar();
+            }
+            let datos = crate::estudio::mesa::DatosMesa(Arc::clone(&m));
+            if self.pista_mesa.play(datos).is_err() {
+                return;
+            }
+            self.mesa = Some(Arc::clone(&m));
+        }
+        m.tocar(true);
+    }
+
+    /// Sienta al público de un concierto. Se va solo al cerrar su mando.
+    pub fn publico(&mut self, mando: Arc<crate::concierto::publico::MandoPublico>) {
+        let datos = crate::concierto::publico::DatosPublico {
+            mando,
+            platos: [0, 1].map(|i| Arc::clone(&self.platos[i].compartido)),
+            tasa: self.tasa_salida.load(Ordering::Relaxed),
+        };
+        if self.publico.play(datos).is_err() {
+            tracing::warn!("no se pudo poner el público");
+        }
+    }
+
+    fn callar_mesa(&self) {
+        if let Some(m) = &self.mesa {
+            m.tocar(false);
+        }
+    }
+
+    /// La cadena de Studio sobre lo que suena.
+    #[must_use]
+    pub fn estudio(&self) -> Arc<crate::estudio::vivo::Mando> {
+        Arc::clone(&self.estudio)
+    }
+
+    /// El color acústico de la emisora que suena. Ninguno es la identidad exacta.
+    pub fn color(&self, color: efectos::Color) {
+        self.color.fijar(color);
+    }
+
+    /// Repite un tramo de la pista que suena, sin hueco: lo hace el alimentador al
+    /// leer, no un salto desde fuera. `None` lo quita.
+    pub fn bucle(&self, ficha: u64, tramo: Option<(f64, f64)>) {
+        let _ = self
+            .plato_activo()
+            .ordenes
+            .send(alimentador::Orden::Bucle { ficha, tramo });
+    }
+
+    /// Sintoniza una emisora en vivo: los platos se detienen y suena la emisora.
+    ///
+    /// # Errors
+    ///
+    /// [`NsError::Internal`] si no se puede arrancar su hilo.
+    pub fn sintonizar(&mut self, abridor: flujo::Abridor) -> NsResult<Arc<flujo::CompartidoFlujo>> {
+        self.callar_mesa();
+        self.dejar_flujo();
+        self.detener();
+        let (datos, compartido) = flujo::sintonizar(abridor)?;
+        self.vivo.play(datos).map_err(|_| NsError::Internal)?;
+        self.maestra.resume(tween(SUAVE));
+        self.flujo = Some(Arc::clone(&compartido));
+        Ok(compartido)
+    }
+
+    /// Deja la emisora en vivo, si la había.
+    pub fn dejar_flujo(&mut self) {
+        if let Some(f) = self.flujo.take() {
+            f.parar.store(true, Ordering::Relaxed);
+        }
+    }
+
+    #[must_use]
+    pub fn flujo(&self) -> Option<&Arc<flujo::CompartidoFlujo>> {
+        self.flujo.as_ref()
+    }
+
     /// Los eventos pendientes, sin esperar.
     pub fn eventos(&self) -> impl Iterator<Item = EventoMotor> + '_ {
         self.eventos.try_iter()
@@ -613,6 +850,7 @@ impl<B: Backend> Motor<B> {
 
 impl<B: Backend> Drop for Motor<B> {
     fn drop(&mut self) {
+        self.dejar_flujo();
         for plato in &self.platos {
             plato.compartido.cerrado.store(true, Ordering::Release);
         }

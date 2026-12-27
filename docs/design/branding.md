@@ -9,9 +9,9 @@ Un disco con la silueta de NB Sound. El dibujo oficial vive en `static/NB_Sound.
 
 ## Recursos
 
-| Recurso | Dónde |
-|---|---|
-| Logotipo vectorial | `static/NB_Sound.svg`, `static/marca.svg`, `docs/assets/branding/NB_Sound.svg` |
-| Iconos de la aplicación | `src-tauri/icons/` |
-| Capturas de la documentación | `docs/assets/screenshots/` (inglés) y `docs/assets/screenshots/es/` (español) |
-| Video de demostración | `docs/assets/video/` |
+| Recurso                      | Dónde                                                                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Logotipo vectorial           | `static/NB_Sound.svg`, `static/marca.svg`, `docs/assets/branding/NB_Sound.svg`                                           |
+| Iconos de la aplicación      | `src-tauri/icons/`                                                                                                       |
+| Capturas de la documentación | `docs/assets/screenshots/` (inglés), `docs/assets/screenshots/es/` (español) y `docs/assets/screenshots/pt/` (portugués) |
+| Video de demostración        | `docs/assets/video/`                                                                                                     |

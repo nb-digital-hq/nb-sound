@@ -8,12 +8,12 @@ NB Sound separa la voz de cualquier canción de tu biblioteca, en tu equipo y si
 
 Desde el micrófono de la barra superior.
 
-* **Ahora suena:** la canción, si está lista, y "Cantar ahora" o "Volver a la original"; si no, "Preparar esta
+- **Ahora suena:** la canción, si está lista, y "Cantar ahora" o "Volver a la original"; si no, "Preparar esta
   canción".
-* **En preparación:** la que se está preparando con su porcentaje real y las que esperan detrás. La cola se puede
+- **En preparación:** la que se está preparando con su porcentaje real y las que esperan detrás. La cola se puede
   **pausar** (la canción en curso vuelve a esperar su turno), **reanudar** y **cancelar** (lo ya preparado se queda).
   Las que no se pudieron preparar se pueden **volver a intentar**.
-* **Tu repertorio:** cuántas están listas, verlas en la biblioteca, **preparar tus favoritas**, **preparar una
+- **Tu repertorio:** cuántas están listas, verlas en la biblioteca, **preparar tus favoritas**, **preparar una
   playlist** y **preparar toda la biblioteca**, que pide confirmación antes: puede llevar horas o días y ocupar
   bastante disco.
 
@@ -32,6 +32,7 @@ activo y se recuerda al volver a abrir). Ajustes, Karaoke, decide qué hacer con
 sonar la original, saltarla o pausar y prepararla, y la duración de la transición.
 
 ## Letras por palabra y Modo seguro
+
 En Reproduciendo, «Sin letra» aparece cuando terminan las consultas de letra y letra preparada para la canción actual.
 
 La consola de Letras de la barra superior prepara letras sincronizadas palabra a palabra a partir del propio audio,
@@ -55,7 +56,7 @@ estado que elegiste y no cambian hasta la siguiente canción que sí lo tenga.
 
 ## Lo que hay que saber
 
-* Preparar una canción tarda unas dos veces y media lo que dura la canción en un procesador actual; con una
+- Preparar una canción tarda unas dos veces y media lo que dura la canción en un procesador actual; con una
   NVIDIA en Linux y el agregado de aceleración, varias veces menos.
-* Los instrumentales se guardan en FLAC y llegan también al teléfono con NB Sound Mobile.
-* Ajustes, Almacenamiento, dice lo que ocupan y deja liberarlos.
+- Los instrumentales se guardan en FLAC y llegan también al teléfono con NB Sound Mobile.
+- Ajustes, Almacenamiento, dice lo que ocupan y deja liberarlos.

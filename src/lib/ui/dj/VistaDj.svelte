@@ -15,6 +15,7 @@
   import { textosDj } from '#lib/i18n/dj.ts';
   import HistorialDj from '#lib/ui/dj/HistorialDj.svelte';
   import PedirSesion from '#lib/ui/dj/PedirSesion.svelte';
+  import ConversacionDj from '#lib/ui/dj/ConversacionDj.svelte';
   import SesionActiva from '#lib/ui/dj/SesionActiva.svelte';
   import VistaMashups from '#lib/ui/dj/VistaMashups.svelte';
   import Icon from '#lib/ui/Icon.svelte';
@@ -23,6 +24,8 @@
   // Lo abierto vive fuera del componente: al volver de otra vista sigue igual.
   e.iniciar();
   let version = $state(0);
+  /** Cambia cuando la conversación pasa un pedido al DJ de siempre. */
+  let pedidoDj = $state(0);
 
   function verSesion(id: number | null) {
     e.abrirSesion(id);
@@ -71,7 +74,15 @@
       {#if e.sesion !== null}
         <SesionActiva sesionId={e.sesion} oncambio={verSesion} />
       {/if}
-      <PedirSesion onpedida={verSesion} />
+      {#key pedidoDj}
+        <PedirSesion onpedida={verSesion} />
+      {/key}
+      <ConversacionDj
+        onaldj={(texto) => {
+          e.pedirSesion.texto = texto;
+          pedidoDj += 1;
+        }}
+      />
     </div>
 
     {#if e.mashupsAbierto}

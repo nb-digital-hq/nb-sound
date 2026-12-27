@@ -32,7 +32,7 @@
   );
 
   /** Los cajones de la barra: uno abierto a la vez, y el mismo botón lo cierra. */
-  type Cajon = 'letras' | 'karaoke' | 'dispositivos' | 'anadir';
+  type Cajon = 'letras' | 'karaoke' | 'voces' | 'dispositivos' | 'anadir';
   let cajon = $state<Cajon | null>(null);
   function alternar(c: Cajon) {
     cajon = cajon === c ? null : c;
@@ -175,6 +175,19 @@
 
     <button
       type="button"
+      class="boton-karaoke"
+      class:activo={cajon === 'voces'}
+      aria-label={textos.vocesConsola.abrir}
+      title={textos.vocesConsola.abrir}
+      aria-expanded={cajon === 'voces'}
+      onclick={() => alternar('voces')}
+    >
+      <Icon nombre="voces" tamano={18} />
+      <span class="texto-karaoke">{textos.vocesConsola.titulo}</span>
+    </button>
+
+    <button
+      type="button"
       class="boton-dispositivos"
       class:activo={cajon === 'dispositivos'}
       aria-label={textos.ajustes.dispositivos}
@@ -207,6 +220,10 @@
   {/await}
 {:else if cajon === 'karaoke'}
   {#await import('#lib/ui/karaoke/CajonKaraoke.svelte') then m}
+    <m.default oncerrar={() => (cajon = null)} />
+  {/await}
+{:else if cajon === 'voces'}
+  {#await import('#lib/ui/creditos/CajonQuienCanta.svelte') then m}
     <m.default oncerrar={() => (cajon = null)} />
   {/await}
 {:else if cajon === 'dispositivos'}

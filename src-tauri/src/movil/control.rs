@@ -42,12 +42,34 @@ const LATIDO: Duration = Duration::from_secs(30);
 const CADENCIA_POSICION: Duration = Duration::from_secs(1);
 
 type Ordenar = Box<dyn Fn(Orden) + Send + Sync>;
+type Atender = Box<dyn Fn(PeticionMovil) + Send + Sync>;
+
+/// Lo que el teléfono pide y no cabe en una [`Orden`]: sintonizar arranca el
+/// locutor de la emisora, y una sesión del DJ se prepara en su director antes
+/// de sonar; los dos viven fuera del reproductor.
+pub enum PeticionMovil {
+    Sintonizar {
+        emisora: crate::radio::emisoras::Emisora,
+        reloj: crate::radio::reloj::Reloj,
+        desfase_min: i32,
+    },
+    SalirRadio,
+    /// La sesión `sesion` desde la canción `posicion`, en el segundo
+    /// `desde_seg` de su archivo.
+    Dj {
+        sesion: i64,
+        posicion: u32,
+        desde_seg: f64,
+        pausado: bool,
+    },
+}
 
 /// Lo que une el reproductor con el servidor móvil.
 #[derive(Clone)]
 pub struct Puente {
     estado: watch::Sender<Option<Instantanea>>,
     ordenar: Arc<Mutex<Option<Ordenar>>>,
+    peticiones: Arc<Mutex<Option<Atender>>>,
     /// Teléfonos quitados desde Ajustes: su control remoto se cierra al momento.
     expulsados: broadcast::Sender<i64>,
 }
@@ -57,6 +79,7 @@ impl Default for Puente {
         Self {
             estado: watch::channel(None).0,
             ordenar: Arc::new(Mutex::new(None)),
+            peticiones: Arc::new(Mutex::new(None)),
             expulsados: broadcast::channel(16).0,
         }
     }
@@ -73,6 +96,25 @@ impl Puente {
         *self.ordenar.lock().unwrap_or_else(PoisonError::into_inner) = Some(Box::new(ordenar));
     }
 
+    /// Conecta lo que no es una orden: la radio con su locutor y el DJ.
+    pub fn conectar_peticiones(&self, atender: impl Fn(PeticionMovil) + Send + Sync + 'static) {
+        *self
+            .peticiones
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(Box::new(atender));
+    }
+
+    fn pedir(&self, r: PeticionMovil) {
+        if let Some(f) = self
+            .peticiones
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+        {
+            f(r);
+        }
+    }
+
     fn ordenar(&self, o: Orden) {
         if let Some(f) = self
             .ordenar
@@ -87,6 +129,17 @@ impl Puente {
     pub fn expulsar(&self, dispositivo: i64) {
         let _ = self.expulsados.send(dispositivo);
     }
+}
+
+/// Por dónde va la sesión del DJ: el teléfono la retoma en su actuación desde
+/// la misma canción y el mismo punto de la mezcla.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+struct DjRemoto {
+    sesion_id: i64,
+    /// La posición en la sesión de la canción que suena.
+    posicion: u32,
+    /// Lo que lleva oyéndose desde que entró en la mezcla.
+    en_cancion_seg: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -120,6 +173,38 @@ struct Estado {
     /// `completa`, `porLinea`, `parcial`, `limpia`, `sinPreparar`,
     /// `instrumental`, o `null` si no suena nada.
     cobertura_segura: Option<&'static str>,
+    /// Qué suena (aditivo, como la barra contextual del PC): `normal`, `radio`
+    /// (emisora propia), `vivo`, `dj`, `mashup` o `ciego`. El teléfono adapta
+    /// su reproductor y dice qué suena en el PC.
+    modo: &'static str,
+    /// El nombre de lo que suena en ese modo: la emisora, la sesión del DJ o el
+    /// mashup. No viaja en `normal` ni en `ciego` (la pista no se dice).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    modo_titulo: Option<String>,
+    /// En la radio en vivo, lo que la emisora dice que suena.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    titulo_vivo: Option<String>,
+    /// Con el DJ Privado sonando, dónde va su sesión.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    dj: Option<DjRemoto>,
+    /// El enlace de invitados del Modo fiesta en marcha (ADR-012, ADR-023): el teléfono
+    /// lo enseña como QR y lo abre. Solo viaja con la fiesta encendida.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fiesta_url: Option<String>,
+}
+
+type Enlace = Box<dyn Fn() -> Option<String> + Send + Sync>;
+
+/// De dónde sale `fiesta_url`. Lo fija el arranque con el servidor de la fiesta.
+static ENLACE_FIESTA: std::sync::OnceLock<Enlace> = std::sync::OnceLock::new();
+
+/// Conecta el enlace de la fiesta con el estado remoto.
+pub fn fijar_enlace_fiesta(f: impl Fn() -> Option<String> + Send + Sync + 'static) {
+    let _ = ENLACE_FIESTA.set(Box::new(f));
+}
+
+fn enlace_fiesta() -> Option<String> {
+    ENLACE_FIESTA.get().and_then(|f| f())
 }
 
 fn modo_texto(e: EstadoModo) -> &'static str {
@@ -219,9 +304,34 @@ fn estado(db: &BaseDeDatos, i: Option<&Instantanea>) -> NsResult<Estado> {
             karaoke_modo: "desactivado",
             modo_seguro: "desactivado",
             cobertura_segura: None,
+            modo: "normal",
+            modo_titulo: None,
+            titulo_vivo: None,
+            dj: None,
+            fiesta_url: enlace_fiesta(),
         });
     };
-    let pista = match i.pista_id {
+    let (modo, modo_titulo) = modo_de(db, i)?;
+    let titulo_vivo = i
+        .radio
+        .as_ref()
+        .and_then(|r| r.titulo_vivo.clone())
+        .filter(|t| !t.trim().is_empty());
+    // Un mashup se ve con su pista de la biblioteca (su portada asignada),
+    // como en la barra del PC, aunque el reproductor no tenga pista propia.
+    let pista_id = match (i.pista_id, i.mashup_id) {
+        (None, Some(m)) => db
+            .conexion()?
+            .query_row("SELECT pista_id FROM mashups WHERE id = ?1", [m], |f| {
+                f.get::<_, Option<i64>>(0)
+            })
+            .optional()
+            .map_err(|_| NsError::StorageFailure)?
+            .flatten(),
+        (p, _) => p,
+    };
+    // A ciegas la pista no se dice: el teléfono tampoco la ve.
+    let pista = match pista_id.filter(|_| !i.ciego) {
         Some(id) => datos_pista(db, id)?.map(|d| PistaRemota {
             id,
             titulo: d.titulo,
@@ -247,7 +357,63 @@ fn estado(db: &BaseDeDatos, i: Option<&Instantanea>) -> NsResult<Estado> {
         karaoke_modo: modo_texto(i.karaoke_modo),
         modo_seguro: modo_texto(i.modo_seguro),
         cobertura_segura: i.cobertura_segura.map(cobertura_texto),
+        modo,
+        modo_titulo,
+        titulo_vivo,
+        dj: i.dj.as_ref().map(|d| DjRemoto {
+            sesion_id: d.sesion_id,
+            posicion: d.posicion,
+            en_cancion_seg: (i.posicion_seg - d.entrada_seg).max(0.0),
+        }),
+        fiesta_url: enlace_fiesta(),
     })
+}
+
+/// El modo de la barra (el mismo orden que `modoBarra` en `barra/modos.ts`) y
+/// el nombre de lo que suena en él.
+fn modo_de(db: &BaseDeDatos, i: &Instantanea) -> NsResult<(&'static str, Option<String>)> {
+    let nombre = |sql: &str, id: &dyn rusqlite::ToSql| -> NsResult<Option<String>> {
+        db.conexion()?
+            .query_row(sql, [id], |f| f.get::<_, Option<String>>(0))
+            .optional()
+            .map(Option::flatten)
+            .map_err(|_| NsError::StorageFailure)
+    };
+    if i.ciego {
+        return Ok(("ciego", None));
+    }
+    if let Some(r) = &i.radio {
+        if let Some(uuid) = &r.vivo {
+            let n = nombre(
+                "SELECT nombre FROM radio_vivo_favoritas WHERE uuid = ?1",
+                uuid,
+            )?;
+            return Ok(("vivo", n));
+        }
+        // Como en el teléfono, «98.5 · Rock»: las automáticas no guardan nombre,
+        // se compone al leerlas en el idioma de la aplicación.
+        let n = r
+            .emisora_id
+            .and_then(|id| crate::radio::emisoras::una(db, id).ok())
+            .map(|e| format!("{:.1} · {}", e.dial, e.nombre));
+        return Ok(("radio", n));
+    }
+    if let Some(id) = i.mashup_id {
+        return Ok((
+            "mashup",
+            nombre("SELECT titulo FROM mashups WHERE id = ?1", &id)?,
+        ));
+    }
+    if let Some(dj) = &i.dj {
+        return Ok((
+            "dj",
+            nombre(
+                "SELECT titulo FROM dj_sesiones WHERE id = ?1",
+                &dj.sesion_id,
+            )?,
+        ));
+    }
+    Ok(("normal", None))
 }
 
 fn cola(db: &BaseDeDatos, i: Option<&Instantanea>) -> NsResult<Cola> {
@@ -382,23 +548,54 @@ fn aplicar(db: &BaseDeDatos, puente: &Puente, m: &Value, actual: Option<&Instant
             Some(e) => puente.ordenar(Orden::FijarModoSeguro(e)),
             None => puente.ordenar(Orden::CiclarModoSeguro),
         },
-        "set_queue" | "establecer_cola" => {
-            let ids: Vec<i64> = m
-                .get("ids")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(|x| numero(Some(x)).map(|n| n as i64))
-                .filter(|id| existe(db, *id))
-                .collect();
-            if !ids.is_empty() {
-                let desde = indice(m.get("indice")).min(ids.len() - 1);
-                puente.ordenar(Orden::ReproducirPistas { ids, desde });
-                if let Some(p) = posicion {
-                    puente.ordenar(Orden::Buscar(p));
+        // Una emisora propia por su clave, igual en los dos equipos: el PC entra
+        // en su radio de verdad (barra de radio, locutor, «Al aire»). Si no la
+        // conoce, suena la emisión que calculó el teléfono como una cola.
+        "radio_sintonizar" => {
+            let clave = m.get("clave").and_then(Value::as_str).unwrap_or_default();
+            let desfase_min = numero(m.get("desfase_min"))
+                .filter(|d| d.is_finite())
+                .map_or(0, |d| d.clamp(-840.0, 840.0) as i32);
+            match emisora_por_clave(db, clave, desfase_min) {
+                Some((emisora, reloj)) => puente.pedir(PeticionMovil::Sintonizar {
+                    emisora,
+                    reloj,
+                    desfase_min,
+                }),
+                None => {
+                    // La radio no se baraja: el orden es el del reloj.
+                    if m.get("ids")
+                        .and_then(Value::as_array)
+                        .is_some_and(|ids| !ids.is_empty())
+                    {
+                        puente.ordenar(Orden::Aleatorio(false));
+                    }
+                    establecer_cola(db, puente, m, posicion);
                 }
             }
         }
+        "radio_salir" => puente.pedir(PeticionMovil::SalirRadio),
+        // Una actuación del DJ que sonaba en el teléfono: el PC toca su sesión
+        // desde la misma canción, por donde iba.
+        "dj_reproducir" => {
+            let sesion = numero(m.get("sesion_id")).map_or(0, |n| n as i64);
+            let posicion = numero(m.get("posicion")).map_or(0, |n| n.max(0.0) as u32);
+            let en_cancion = numero(m.get("en_cancion_seg"))
+                .filter(|s| s.is_finite())
+                .unwrap_or(0.0);
+            if sesion > 0 {
+                puente.pedir(PeticionMovil::Dj {
+                    sesion,
+                    posicion,
+                    desde_seg: crate::dj::actuacion::segundo_en_pista(
+                        db, sesion, posicion, en_cancion,
+                    ),
+                    // Como el traspaso de una cola: en pausa si así estaba.
+                    pausado: m.get("reproducir").is_some_and(|r| !verdad(Some(r))),
+                });
+            }
+        }
+        "set_queue" | "establecer_cola" => establecer_cola(db, puente, m, posicion),
         "move_queue" | "mover_cola" => puente.ordenar(Orden::Mover {
             desde: indice(m.get("desde")),
             hasta: indice(m.get("hasta")),
@@ -428,6 +625,41 @@ fn aplicar(db: &BaseDeDatos, puente: &Puente, m: &Value, actual: Option<&Instant
         _ => {}
     }
     false
+}
+
+/// La emisora con esa clave y su reloj de ahora, si el PC la tiene.
+fn emisora_por_clave(
+    db: &BaseDeDatos,
+    clave: &str,
+    desfase_min: i32,
+) -> Option<(crate::radio::emisoras::Emisora, crate::radio::reloj::Reloj)> {
+    if clave.is_empty() {
+        return None;
+    }
+    let emisora = crate::radio::emisoras::por_clave(db, clave).ok()??;
+    let ahora = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+    let reloj = crate::radio::emisoras::reloj(db, emisora.id, ahora, desfase_min).ok()?;
+    Some((emisora, reloj))
+}
+
+fn establecer_cola(db: &BaseDeDatos, puente: &Puente, m: &Value, posicion: Option<f64>) {
+    let ids: Vec<i64> = m
+        .get("ids")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|x| numero(Some(x)).map(|n| n as i64))
+        .filter(|id| existe(db, *id))
+        .collect();
+    if !ids.is_empty() {
+        let desde = indice(m.get("indice")).min(ids.len() - 1);
+        puente.ordenar(Orden::ReproducirPistas { ids, desde });
+        if let Some(p) = posicion {
+            puente.ordenar(Orden::Buscar(p));
+        }
+    }
 }
 
 async fn enviar<T: Serialize>(ws: &mut WebSocket, frame: &T) -> bool {
@@ -642,6 +874,7 @@ mod tests {
             duracion_seg: 201.5,
             indice_cola: Some(0),
             cola: vec![1, 2],
+            cola_fiesta: Vec::new(),
             aleatorio: false,
             repeticion: "todo".into(),
             volumen: 0.8,
@@ -656,6 +889,11 @@ mod tests {
             dj: None,
             ciego: false,
             mashup_id: None,
+            radio: None,
+            concierto: None,
+            tono: None,
+            bucle: None,
+            sueno: None,
         }
     }
 
@@ -687,10 +925,107 @@ mod tests {
             .unwrap();
         assert_eq!(
             e,
-            r#"{"tipo": "estado", "reproduciendo": true, "pista": {"id": 1, "titulo": "uno", "artista": "a", "album": "x", "duracion_seg": 201.5, "cover_url": "/api/v1/asset/cover/10"}, "posicion_seg": 42.5, "volumen": 80, "modo_repeticion": "todo", "aleatorio": false, "karaoke_activo": false, "karaoke_disponible": true, "indice_cola": 0, "dj_activo": false, "karaoke_modo": "desactivado", "modo_seguro": "desactivado", "cobertura_segura": null}"#
+            r#"{"tipo": "estado", "reproduciendo": true, "pista": {"id": 1, "titulo": "uno", "artista": "a", "album": "x", "duracion_seg": 201.5, "cover_url": "/api/v1/asset/cover/10"}, "posicion_seg": 42.5, "volumen": 80, "modo_repeticion": "todo", "aleatorio": false, "karaoke_activo": false, "karaoke_disponible": true, "indice_cola": 0, "dj_activo": false, "karaoke_modo": "desactivado", "modo_seguro": "desactivado", "cobertura_segura": null, "modo": "normal"}"#
         );
         // Lo del protocolo 1 sigue igual y en su orden: lo nuevo va detrás.
         assert!(e.contains(r#""indice_cola": 0, "dj_activo": false, "karaoke_modo""#));
+    }
+
+    #[test]
+    fn el_estado_dice_que_suena_como_la_barra_del_pc() {
+        let db = base();
+        db.conexion()
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO radio_vivo_favoritas (uuid, nombre, url, agregada_en)
+                 VALUES ('u1', 'Onda Libre', 'https://e.example/s', '2026-01-01');",
+            )
+            .unwrap();
+        let modo = |i: &Instantanea| {
+            let e = estado(&db, Some(i)).unwrap();
+            (e.modo, e.modo_titulo, e.pista.is_some(), e.titulo_vivo)
+        };
+        assert_eq!(modo(&instantanea()), ("normal", None, true, None));
+
+        let mut ciego = instantanea();
+        ciego.ciego = true;
+        ciego.radio = Some(crate::reproductor::EstadoRadio {
+            emisora_id: Some(3),
+            vivo: None,
+            estado_vivo: None,
+            titulo_vivo: None,
+            emision: None,
+            subtitulo: None,
+        });
+        // A ciegas manda sobre todo y la pista no se dice.
+        assert_eq!(modo(&ciego), ("ciego", None, false, None));
+
+        let mut vivo = instantanea();
+        vivo.radio = Some(crate::reproductor::EstadoRadio {
+            emisora_id: None,
+            vivo: Some("u1".into()),
+            estado_vivo: Some("sonando".into()),
+            titulo_vivo: Some("Canción en antena".into()),
+            emision: None,
+            subtitulo: None,
+        });
+        assert_eq!(
+            modo(&vivo),
+            (
+                "vivo",
+                Some("Onda Libre".into()),
+                true,
+                Some("Canción en antena".into())
+            )
+        );
+
+        // Una automática no guarda nombre: llega compuesto y con su dial.
+        db.conexion()
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO emisoras (id, clave, origen, tema, dial, tono, automatica)
+                 VALUES (3, 'genero:rock', 'genero', 'Rock', 98.5, 10, 1);",
+            )
+            .unwrap();
+        let mut propia = instantanea();
+        propia.radio = Some(crate::reproductor::EstadoRadio {
+            emisora_id: Some(3),
+            vivo: None,
+            estado_vivo: None,
+            titulo_vivo: None,
+            emision: None,
+            subtitulo: None,
+        });
+        let (m, titulo, con_pista, _) = modo(&propia);
+        assert_eq!((m, con_pista), ("radio", true));
+        let titulo = titulo.unwrap();
+        assert!(titulo.starts_with("98.5 · "), "{titulo}");
+        assert!(titulo.len() > "98.5 · ".len(), "{titulo}");
+
+        let mut mashup = instantanea();
+        mashup.mashup_id = Some(99);
+        assert_eq!(modo(&mashup).0, "mashup");
+
+        // Sin pista propia en el reproductor, el mashup se ve con la suya de la
+        // biblioteca: su título y su portada.
+        db.conexion()
+            .unwrap()
+            .execute(
+                "INSERT INTO mashups (id, titulo, peticion, semilla, version, estado, pista_id)
+                 VALUES (7, 'Mezcla', '{}', 1, 1, 'generando', 1)",
+                [],
+            )
+            .unwrap();
+        let mut suelto = instantanea();
+        suelto.pista_id = None;
+        suelto.mashup_id = Some(7);
+        let e = estado(&db, Some(&suelto)).unwrap();
+        assert_eq!(e.modo, "mashup");
+        assert_eq!(e.modo_titulo.as_deref(), Some("Mezcla"));
+        assert_eq!(
+            e.pista.and_then(|p| p.cover_url).as_deref(),
+            Some("/api/v1/asset/cover/10")
+        );
     }
 
     #[test]
@@ -760,6 +1095,72 @@ mod tests {
                 "Agregar { ids: [2], justo_despues: false }",
                 "Vaciar { salvo_la_actual: true }",
                 "PausarReanudar",
+            ]
+        );
+    }
+
+    #[test]
+    fn el_telefono_sintoniza_la_radio_del_pc_por_su_clave() {
+        let (db, puente) = (base(), Puente::default());
+        db.conexion()
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO emisoras (id, clave, origen, tema, dial, tono)
+                 VALUES (7, 'genero:rock', 'genero', 'Rock', 98.5, 10);
+                 INSERT INTO emisora_pistas (emisora_id, pista_id) VALUES (7, 1), (7, 2);",
+            )
+            .unwrap();
+        let ordenes = grabar(&puente);
+        let radio = Arc::new(Mutex::new(Vec::new()));
+        let r = Arc::clone(&radio);
+        puente.conectar_peticiones(move |m| {
+            r.lock().unwrap().push(match m {
+                PeticionMovil::Sintonizar {
+                    emisora,
+                    desfase_min,
+                    ..
+                } => format!("sintonizar {} {desfase_min}", emisora.id),
+                PeticionMovil::SalirRadio => "salir".to_owned(),
+                PeticionMovil::Dj {
+                    sesion,
+                    posicion,
+                    desde_seg,
+                    pausado,
+                } => format!("dj {sesion} {posicion} {desde_seg} {pausado}"),
+            });
+        });
+        for m in [
+            json!({"accion": "radio_sintonizar", "clave": "genero:rock", "desfase_min": -300,
+                   "ids": [1, 2]}),
+            json!({"accion": "radio_salir"}),
+            // Una emisora que solo conoce el teléfono suena como su emisión.
+            json!({"accion": "radio_sintonizar", "clave": "genero:jazz", "ids": [2, 1],
+                   "indice": 0, "posicion_seg": 30}),
+            json!({"accion": "radio_sintonizar", "clave": "", "desfase_min": 99_999}),
+            // La actuación del DJ que sonaba en el teléfono; sin sesión, nada.
+            json!({"accion": "dj_reproducir", "sesion_id": 4, "posicion": 2,
+                   "en_cancion_seg": 61.5}),
+            json!({"accion": "dj_reproducir", "sesion_id": 4, "posicion": 0,
+                   "reproducir": false}),
+            json!({"accion": "dj_reproducir", "en_cancion_seg": 10}),
+        ] {
+            aplicar(&db, &puente, &m, None);
+        }
+        assert_eq!(
+            *radio.lock().unwrap(),
+            [
+                "sintonizar 7 -300",
+                "salir",
+                "dj 4 2 61.5 false",
+                "dj 4 0 0 true"
+            ]
+        );
+        assert_eq!(
+            *ordenes.lock().unwrap(),
+            [
+                "Aleatorio(false)",
+                "ReproducirPistas { ids: [2, 1], desde: 0 }",
+                "Buscar(30.0)",
             ]
         );
     }
