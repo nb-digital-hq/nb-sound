@@ -86,6 +86,50 @@ pub fn transaccion_de_escritura(conn: &mut Connection) -> NsResult<rusqlite::Tra
         })
 }
 
+/// Lo que el teléfono conoce por su número.
+#[derive(Clone, Copy)]
+pub enum Entidad {
+    Pista,
+    Album,
+    Artista,
+    Playlist,
+}
+
+/// El número de la próxima alta de `entidad`, sin repetir el de ninguna borrada.
+///
+/// SQLite vuelve a dar el número de la última fila si se borró, y el teléfono la
+/// tomaba por la misma canción cambiada: enseñaba el título y la portada de la
+/// nueva con el audio de la anterior. Las tumbas recuerdan todos los borrados.
+/// Se pide dentro de la transacción que inserta.
+///
+/// # Errors
+///
+/// [`NsError::StorageFailure`] si la consulta falla.
+pub fn numero_nuevo(tx: &rusqlite::Transaction<'_>, entidad: Entidad) -> NsResult<i64> {
+    let sql = match entidad {
+        Entidad::Pista => {
+            "SELECT max(coalesce((SELECT max(id) FROM pistas), 0), coalesce((SELECT max(entidad_id)
+             FROM tumbas WHERE entidad = 'pista'), 0)) + 1"
+        }
+        Entidad::Album => {
+            "SELECT max(coalesce((SELECT max(id) FROM albumes), 0), coalesce((SELECT max(entidad_id)
+             FROM tumbas WHERE entidad = 'album'), 0)) + 1"
+        }
+        Entidad::Artista => {
+            "SELECT max(coalesce((SELECT max(id) FROM artistas), 0), coalesce((SELECT max(entidad_id)
+             FROM tumbas WHERE entidad = 'artista'), 0)) + 1"
+        }
+        Entidad::Playlist => {
+            "SELECT max(coalesce((SELECT max(id) FROM playlists), 0), coalesce((SELECT max(entidad_id)
+             FROM tumbas WHERE entidad = 'playlist'), 0)) + 1"
+        }
+    };
+    tx.query_row(sql, [], |f| f.get(0)).map_err(|error| {
+        tracing::error!(error = %error, "no se pudo pedir un número nuevo");
+        NsError::StorageFailure
+    })
+}
+
 /// Abre una lectura que ve una sola foto de la base: varias consultas seguidas
 /// sin transacción ven cada una un momento distinto si alguien escribe a la vez.
 /// Solo lee, así que no es la diferida que prohíbe [`transaccion_de_escritura`].

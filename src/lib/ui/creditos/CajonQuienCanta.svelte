@@ -39,17 +39,18 @@
   let verCreditos = $state(false);
 
   const pista = $derived(reproductor.pista);
-  const estado = $derived(voces.estado);
+  /** Mientras el cajón entra no se pinta nada más: la cola y las letras lo trababan. */
+  const ENTRA_MS = 320;
+  let dentro = $state(false);
+  const alEntrar = new Promise<void>((r) => setTimeout(r, ENTRA_MS));
+  void alEntrar.then(() => (dentro = true));
+  const estado = $derived(dentro ? voces.estado : null);
   const faltan = $derived(
     NECESARIOS.filter(
       (id) => agregados.length > 0 && !agregados.some((a) => a.id === id && a.instalado)
     )
   );
   const progresoDe = (id: string) => agregados.find((a) => a.id === id)?.progreso ?? null;
-
-  /** La letra entera pesa: se pinta cuando el cajón ya ha entrado, para no trabarlo. */
-  const ENTRA_MS = 320;
-  const dentro = new Promise((r) => setTimeout(r, ENTRA_MS));
 
   /** Se puede averiguar, o se ofrece lo que falta. */
   function listo(): boolean {
@@ -61,7 +62,7 @@
     voces.seguir();
     const leer = () =>
       agregadosEstado()
-        .then((a) => (agregados = a))
+        .then((a) => alEntrar.then(() => (agregados = a)))
         .catch(() => undefined);
     void leer();
     const quitar = alCambiarLosAgregados(() => void leer());
@@ -79,7 +80,7 @@
       let d = await creditosPista(id).catch(() => null);
       if (vigente && d && !d.buscados && (await creditosBuscar(id).catch(() => false)))
         d = await creditosPista(id).catch(() => d);
-      await dentro;
+      await alEntrar;
       if (vigente) creditos = d?.creditos ?? [];
     })();
     return () => (vigente = false);

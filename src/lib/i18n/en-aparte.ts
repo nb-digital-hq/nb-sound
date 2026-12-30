@@ -537,7 +537,8 @@ export const enAparte: Forma<TextosAparte> = {
     alDia: 'You have the latest version.',
     disponible: (v: string) => `NB Sound ${v} is available.`,
     instalar: 'Install and restart',
-    instalando: 'Downloading and installing. NB Sound will restart on its own.',
+    instalando: 'Installing. NB Sound will close and open on its own; it may take a few minutes.',
+    descargando: (n: number) => `Downloading: ${n}%. NB Sound will restart on its own.`,
     sinConexion: 'Turn on online services in “Privacy and online services” to check for updates.',
     noDisponible:
       'This installation is updated with the system package manager or by downloading the new version.',

@@ -21,11 +21,11 @@
 
   let { hoja, indice, oncerrar }: Props = $props();
   const t = textosMusico.compas;
-  const GOLPES = [
+  const GOLPES = $derived([
     { midi: 42, nombre: t.golpes.platillo },
     { midi: 38, nombre: t.golpes.caja },
     { midi: 36, nombre: t.golpes.bombo }
-  ];
+  ]);
   const CENTRO = { voz: 65, armonia: 60, bajo: 40, bateria: 38 };
 
   let dialogo = $state<HTMLDialogElement>();

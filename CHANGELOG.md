@@ -3,6 +3,32 @@
 All notable changes to NB Sound are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-12-30
+
+### Changed
+
+- The announcers read Spanish, English and Portuguese better: names and words from other languages, numbers and their
+  agreement, and pauses that follow the sentence.
+- Updating from Settings, About shows how much has been downloaded.
+
+### Fixed
+
+- The number of a deleted song, album, artist or playlist is never given to another one. A phone that had the old song
+  downloaded could play it under the title and cover of the new one.
+- On Windows, no console window flashes while songs are identified, and updating closes the audio, the models and the
+  link with NB Hub before the installer starts.
+- On computers with less than 12 GB of memory, karaoke, lyrics by word, translation and voice detection take turns
+  instead of loading their models at the same time, which could leave the computer without memory.
+- The "Who sings?" panel opens without a stutter in large libraries.
+- The first screen in English and Portuguese no longer shows part of its text in Spanish. The same happened in “Who sings?”,
+  in the Studio’s Versions and when editing a bar.
+- On Home, the album of the day is no longer cut off in a small window or with large text.
+- In Concert, a wide-brimmed hat seen at an angle is drawn as a hat and not as a cap, also for the artists already seen.
+
+### Security
+
+- Updated `zbus`, `zvariant` and `curve25519-dalek`, which had published vulnerabilities.
+
 ## [1.1.0] - 2026-12-27
 
 ### Added

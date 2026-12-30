@@ -12,7 +12,7 @@ Regenerate: `node scripts/generate-notices.mjs`
 | Component | Version | License | Source | Purpose |
 |---|---|---|---|---|
 | Chromaprint (`fpcalc`) | 1.6.2 | LGPL-2.1-or-later | https://github.com/acoustid/chromaprint | Acoustic fingerprint for AcoustID |
-| ONNX Runtime | 1.31.1 | MIT | https://github.com/microsoft/onnxruntime | Add-on inference |
+| ONNX Runtime | 1.32.0 | MIT | https://github.com/microsoft/onnxruntime | Add-on inference |
 | Inter | 4.x | OFL-1.1 | https://github.com/rsms/inter | Default interface typeface (`static/fuentes/LICENCIAS.md`) |
 | Fira Sans | 4.x | OFL-1.1 | https://github.com/mozilla/Fira | Optional typeface |
 | IBM Plex Sans | 6.x | OFL-1.1 | https://github.com/IBM/plex | Optional typeface |
@@ -101,7 +101,7 @@ USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEOR
 STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF
 ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-## Rust components (785)
+## Rust components (786)
 
 | Component | Version | License | Source |
 |---|---|---|---|
@@ -215,7 +215,7 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 | `cssparser-macros` | 0.7.1 | MPL-2.0 | https://github.com/servo/rust-cssparser |
 | `ctor` | 1.0.13 | Apache-2.0 OR MIT | https://github.com/mmastrac/linktime |
 | `ctutils` | 0.4.7 | Apache-2.0 OR MIT | https://github.com/RustCrypto/utils |
-| `curve25519-dalek` | 4.1.3 | BSD-3-Clause | https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek |
+| `curve25519-dalek` | 4.1.4 | BSD-3-Clause | https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek |
 | `curve25519-dalek-derive` | 0.1.1 | MIT/Apache-2.0 | https://github.com/dalek-cryptography/curve25519-dalek |
 | `darling` | 0.24.1 | MIT | https://github.com/TedDriggs/darling |
 | `darling_core` | 0.24.1 | MIT | https://github.com/TedDriggs/darling |
@@ -861,12 +861,12 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 | `yasna` | 0.6.0 | MIT OR Apache-2.0 | https://github.com/qnighy/yasna.rs |
 | `yoke` | 0.8.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | `yoke-derive` | 0.8.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
-| `zbus` | 5.19.0 | MIT | https://github.com/z-galaxy/zbus/ |
-| `zbus` | 6.9.0 | MIT | https://github.com/z-galaxy/zbus/ |
-| `zbus_macros` | 5.19.0 | MIT | https://github.com/z-galaxy/zbus/ |
-| `zbus_macros` | 6.9.0 | MIT | https://github.com/z-galaxy/zbus/ |
+| `zbus` | 5.19.2 | MIT | https://github.com/z-galaxy/zbus/ |
+| `zbus` | 6.10.0 | MIT | https://github.com/z-galaxy/zbus/ |
+| `zbus_macros` | 5.19.2 | MIT | https://github.com/z-galaxy/zbus/ |
+| `zbus_macros` | 6.10.0 | MIT | https://github.com/z-galaxy/zbus/ |
 | `zbus_names` | 4.3.5 | MIT | https://github.com/z-galaxy/zbus/ |
-| `zbus_utils` | 6.2.0 | MIT | https://github.com/z-galaxy/zbus/ |
+| `zbus_utils` | 6.2.2 | MIT | https://github.com/z-galaxy/zbus/ |
 | `zbus-secret-service-keyring-store` | 1.0.1 | MIT OR Apache-2.0 | https://github.com/open-source-cooperative/zbus-secret-service-keyring-store.git |
 | `zcheapstr` | 1.4.0 | MIT | https://github.com/z-galaxy/zcheapstr/ |
 | `zerocopy` | 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT | https://github.com/google/zerocopy |
@@ -882,14 +882,15 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 | `zlib-rs` | 0.6.8 | Zlib | https://github.com/trifectatechfoundation/zlib-rs |
 | `zmij` | 1.0.23 | MIT | https://github.com/dtolnay/zmij |
 | `zocket` | 0.2.2 | MIT | https://github.com/z-galaxy/zocket |
+| `zocket` | 0.3.0 | MIT | https://github.com/z-galaxy/zocket |
 | `zopfli` | 0.8.4 | Apache-2.0 | https://github.com/zopfli-rs/zopfli |
 | `zoter` | 0.3.0 | MIT | https://github.com/z-galaxy/zoter |
-| `zruntime` | 0.2.5 | MIT | https://github.com/z-galaxy/zruntime |
+| `zruntime` | 0.3.1 | MIT | https://github.com/z-galaxy/zruntime |
 | `zune-core` | 0.5.3 | MIT OR Apache-2.0 OR Zlib | https://github.com/etemesi254/zune-image |
 | `zune-jpeg` | 0.5.15 | MIT OR Apache-2.0 OR Zlib | https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg |
-| `zvariant` | 5.15.1 | MIT | https://github.com/z-galaxy/zbus/ |
+| `zvariant` | 5.15.2 | MIT | https://github.com/z-galaxy/zbus/ |
 | `zvariant_derive` | 5.15.1 | MIT | https://github.com/z-galaxy/zbus/ |
-| `zvariant_utils` | 4.2.0 | MIT | https://github.com/z-galaxy/zbus/ |
+| `zvariant_utils` | 4.2.1 | MIT | https://github.com/z-galaxy/zbus/ |
 
 ## JavaScript components (27)
 

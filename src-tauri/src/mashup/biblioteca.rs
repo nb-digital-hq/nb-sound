@@ -211,8 +211,8 @@ pub fn anadir(db: &BaseDeDatos, rutas: &Rutas, id: i64) -> NsResult<i64> {
         let mut conn = db.conexion()?;
         let tx = db::transaccion_de_escritura(&mut conn)?;
         bd(tx.execute(
-            "INSERT INTO artistas (nombre, clave) VALUES (?1, ?2) ON CONFLICT (clave) DO NOTHING",
-            params![ARTISTA, CLAVE_ARTISTA],
+            "INSERT INTO artistas (nombre, clave, id) VALUES (?1, ?2, ?3) ON CONFLICT (clave) DO NOTHING",
+            params![ARTISTA, CLAVE_ARTISTA, db::numero_nuevo(&tx, db::Entidad::Artista)?],
         ))?;
         let artista: i64 = bd(tx.query_row(
             "SELECT id FROM artistas WHERE clave = ?1",
@@ -223,11 +223,17 @@ pub fn anadir(db: &BaseDeDatos, rutas: &Rutas, id: i64) -> NsResult<i64> {
         // renombra otro.
         let clave_album = format!("mashup-{id}");
         bd(tx.execute(
-            "INSERT INTO albumes (artista_id, titulo, clave, tipo, anio, portada_id)
-             VALUES (?1, ?2, ?3, 'Single', CAST(strftime('%Y', 'now') AS INTEGER), ?4)
+            "INSERT INTO albumes (artista_id, titulo, clave, tipo, anio, portada_id, id)
+             VALUES (?1, ?2, ?3, 'Single', CAST(strftime('%Y', 'now') AS INTEGER), ?4, ?5)
              ON CONFLICT (artista_id, clave) DO UPDATE SET titulo = excluded.titulo,
                  portada_id = excluded.portada_id",
-            params![artista, d.titulo, clave_album, portada_id],
+            params![
+                artista,
+                d.titulo,
+                clave_album,
+                portada_id,
+                db::numero_nuevo(&tx, db::Entidad::Album)?
+            ],
         ))?;
         let album: i64 = bd(tx.query_row(
             "SELECT id FROM albumes WHERE artista_id = ?1 AND clave = ?2",
@@ -237,9 +243,9 @@ pub fn anadir(db: &BaseDeDatos, rutas: &Rutas, id: i64) -> NsResult<i64> {
         let ruta = destino.to_string_lossy().into_owned();
         bd(tx.execute(
             "INSERT INTO pistas (album_id, artista_id, titulo, artista_nombre, album_titulo, numero,
-                 duracion_seg, anio, genero, ruta, tamano, sha256, portada_id, verificada)
+                 duracion_seg, anio, genero, ruta, tamano, sha256, portada_id, verificada, id)
              VALUES (?1, ?2, ?3, ?4, ?3, 1, ?5, CAST(strftime('%Y', 'now') AS INTEGER), ?6, ?7, ?8,
-                 ?9, ?10, 1)
+                 ?9, ?10, 1, ?11)
              ON CONFLICT (ruta) DO UPDATE SET titulo = excluded.titulo, duracion_seg = excluded.duracion_seg,
                  tamano = excluded.tamano, sha256 = excluded.sha256, portada_id = excluded.portada_id",
             params![
@@ -252,7 +258,8 @@ pub fn anadir(db: &BaseDeDatos, rutas: &Rutas, id: i64) -> NsResult<i64> {
                 ruta,
                 bytes as i64,
                 sha,
-                portada_id
+                portada_id,
+                db::numero_nuevo(&tx, db::Entidad::Pista)?
             ],
         ))?;
         let pista: i64 = bd(

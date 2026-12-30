@@ -458,13 +458,14 @@ pub fn crear_inteligente(
     let nuevos = evaluar_regla(&tx, &regla)?;
     bd(tx.execute(
         "INSERT INTO playlists (nombre, descripcion, tipo, subtipo, origen, regla,
-                                auto_actualizable, generada_en)
+                                auto_actualizable, generada_en, id)
          VALUES (?1, ?2, 'automatica', 'inteligente', 'usuario', ?3, 1,
-                 strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+                 strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?4)",
         rusqlite::params![
             nombre,
             descripcion.map(str::trim).filter(|d| !d.is_empty()),
-            regla_json
+            regla_json,
+            db::numero_nuevo(&tx, db::Entidad::Playlist)?
         ],
     ))?;
     let id = tx.last_insert_rowid();
@@ -1145,15 +1146,16 @@ pub fn regenerar_automaticas(db: &BaseDeDatos) -> NsResult<u32> {
             }
             bd(tx.execute(
                 "INSERT INTO playlists (nombre, descripcion, tipo, subtipo, origen, regla,
-                                        clave_auto, visible, auto_actualizable, editada, generada_en)
+                                        clave_auto, visible, auto_actualizable, editada, generada_en, id)
                  VALUES (?1, ?2, 'automatica', ?3, 'generado', ?4, ?5, 1, 1, 0,
-                         strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+                         strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?6)",
                 rusqlite::params![
                     spec.nombre,
                     spec.descripcion,
                     spec.subtipo,
                     spec.regla_json,
                     spec.clave_auto,
+                    db::numero_nuevo(&tx, db::Entidad::Playlist)?,
                 ],
             ))?;
             let id = tx.last_insert_rowid();

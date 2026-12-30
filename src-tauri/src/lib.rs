@@ -46,6 +46,7 @@ pub mod letras;
 pub mod locutor;
 pub mod mashup;
 pub mod medicion;
+mod memoria;
 pub mod modo_seguro;
 pub mod movil;
 pub mod musico;
@@ -1251,17 +1252,22 @@ pub fn run() {
     aplicacion.run(|app, evento| {
         // Cerrar no puede dejar audio sonando ni la sesión sin guardar.
         if let tauri::RunEvent::Exit = evento {
-            use tauri::Manager;
-            if let Some(r) = app.try_state::<reproductor::Reproductor>() {
-                r.cerrar();
-            }
-            // Los teléfonos dejan de ver el equipo en el acto, no al caducar mDNS.
-            if let Some(e) = app.try_state::<Estado>() {
-                e.enlace_hub.detener();
-                e.movil.apagar();
-                let _ = e.fiesta.apagar();
-            }
+            cerrar_servicios(app);
         }
     });
     servicio_hub.unir();
+}
+
+/// Para el audio, guarda la sesión y se despide de los teléfonos y del Hub.
+pub(crate) fn cerrar_servicios<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    use tauri::Manager;
+    if let Some(r) = app.try_state::<reproductor::Reproductor>() {
+        r.cerrar();
+    }
+    // Los teléfonos dejan de ver el equipo en el acto, no al caducar mDNS.
+    if let Some(e) = app.try_state::<Estado>() {
+        e.enlace_hub.detener();
+        e.movil.apagar();
+        let _ = e.fiesta.apagar();
+    }
 }

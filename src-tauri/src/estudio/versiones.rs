@@ -816,15 +816,16 @@ impl Interior {
         let mut conn = self.db.conexion()?;
         let tx = db::transaccion_de_escritura(&mut conn)?;
         bd(tx.execute(
-            "INSERT INTO albumes (artista_id, titulo, clave, tipo, anio, portada_id)
-             VALUES (?1, ?2, ?3, 'Single', ?4, ?5)
+            "INSERT INTO albumes (artista_id, titulo, clave, tipo, anio, portada_id, id)
+             VALUES (?1, ?2, ?3, 'Single', ?4, ?5, ?6)
              ON CONFLICT (artista_id, clave) DO UPDATE SET titulo = excluded.titulo",
             params![
                 o.artista_id,
                 titulo,
                 format!("version-{id}"),
                 o.anio,
-                o.portada_id
+                o.portada_id,
+                db::numero_nuevo(&tx, db::Entidad::Album)?
             ],
         ))?;
         let album: i64 = bd(tx.query_row(
@@ -835,8 +836,8 @@ impl Interior {
         let visible = crate::preferencias::mostrar_versiones(&tx)?;
         let pista: i64 = bd(tx.query_row(
             "INSERT INTO pistas (album_id, artista_id, titulo, artista_nombre, album_titulo, numero,
-                 duracion_seg, anio, genero, ruta, tamano, sha256, portada_id, verificada, estado)
-             VALUES (?1, ?2, ?3, ?4, ?3, 1, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 1, ?12) RETURNING id",
+                 duracion_seg, anio, genero, ruta, tamano, sha256, portada_id, verificada, estado, id)
+             VALUES (?1, ?2, ?3, ?4, ?3, 1, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 1, ?12, ?13) RETURNING id",
             params![
                 album,
                 o.artista_id,
@@ -849,7 +850,8 @@ impl Interior {
                 bytes as i64,
                 sha,
                 o.portada_id,
-                if visible { "biblioteca" } else { "oculta" }
+                if visible { "biblioteca" } else { "oculta" },
+                db::numero_nuevo(&tx, db::Entidad::Pista)?
             ],
             |f| f.get(0),
         ))?;

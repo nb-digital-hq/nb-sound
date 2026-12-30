@@ -22,7 +22,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
 use rubato::{FftFixedIn, Resampler};
@@ -927,12 +927,46 @@ fn estado_de(db: &BaseDeDatos, pista: i64) -> NsResult<Option<String>> {
         .map_err(|_| NsError::StorageFailure)
 }
 
-static TURNO: Mutex<()> = Mutex::new(());
+/// Los números dados y el que pasa ahora, como en una tienda: por orden de llegada, para
+/// que una cola larga no deje esperando a las demás.
+static TURNO: Mutex<(u64, u64)> = Mutex::new((0, 0));
+static PASA: Condvar = Condvar::new();
+
+/// El turno de trabajar con un modelo grande. Se devuelve al soltarlo.
+pub struct Turno(());
+
+impl Turno {
+    /// Si otra cola espera a que esta acabe.
+    #[must_use]
+    pub fn esperan(&self) -> bool {
+        let t = TURNO.lock().unwrap_or_else(PoisonError::into_inner);
+        t.0 > t.1 + 1
+    }
+}
+
+impl Drop for Turno {
+    fn drop(&mut self) {
+        TURNO.lock().unwrap_or_else(PoisonError::into_inner).1 += 1;
+        PASA.notify_all();
+    }
+}
 
 /// Una sola sesión de HTDemucs a la vez en todo el programa: cada una llega a
 /// 1,3 GB, y el karaoke y los mashups (ADR-018) no deben sumarlas.
-pub fn turno() -> std::sync::MutexGuard<'static, ()> {
-    TURNO.lock().unwrap_or_else(PoisonError::into_inner)
+pub fn turno() -> Turno {
+    let mut t = TURNO.lock().unwrap_or_else(PoisonError::into_inner);
+    let mio = t.0;
+    t.0 += 1;
+    while t.1 != mio {
+        t = PASA.wait(t).unwrap_or_else(PoisonError::into_inner);
+    }
+    Turno(())
+}
+
+/// El mismo turno para las letras y la traducción, solo en un equipo con poca memoria:
+/// con todas las colas a la vez se midieron 4,8 GB.
+pub fn turno_si_falta_memoria() -> Option<Turno> {
+    crate::memoria::poca().then(turno)
 }
 
 /// Completa el karaoke de una pista que lo esperaba con una separación hecha
@@ -951,7 +985,7 @@ pub fn completar_desde_stems(
     (pista, sha): (i64, Option<&str>),
     mezcla: (&[f32], &[f32]),
     voz: (&[f32], &[f32]),
-    turno: Option<&std::sync::MutexGuard<'static, ()>>,
+    turno: Option<&Turno>,
 ) -> NsResult<bool> {
     let en_espera = if turno.is_some() {
         "separando"
@@ -1098,6 +1132,31 @@ impl Karaoke {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn el_turno_pasa_por_orden_de_llegada() {
+        use std::sync::{Arc, Mutex};
+        use std::time::Duration;
+        let orden = Arc::new(Mutex::new(Vec::new()));
+        let primero = super::turno();
+        let hilos: Vec<_> = (0..3)
+            .map(|n| {
+                let orden = Arc::clone(&orden);
+                let hilo = std::thread::spawn(move || {
+                    let t = super::turno();
+                    orden.lock().unwrap().push(n);
+                    drop(t);
+                });
+                // Que cada uno llegue a la cola antes que el siguiente.
+                std::thread::sleep(Duration::from_millis(60));
+                hilo
+            })
+            .collect();
+        assert!(primero.esperan());
+        drop(primero);
+        hilos.into_iter().for_each(|h| h.join().unwrap());
+        assert_eq!(*orden.lock().unwrap(), [0, 1, 2]);
+    }
+
     #[test]
     fn sin_componente_la_cola_se_para_y_vuelve_al_despertar() {
         use crate::db::BaseDeDatos;

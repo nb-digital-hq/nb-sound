@@ -543,7 +543,8 @@ export const ptAparte: Forma<TextosAparte> = {
     alDia: 'Você tem a versão mais recente.',
     disponible: (v: string) => `O NB Sound ${v} está disponível.`,
     instalar: 'Instalar e reiniciar',
-    instalando: 'Baixando e instalando. O NB Sound vai reiniciar sozinho.',
+    instalando: 'Instalando. O NB Sound vai fechar e abrir sozinho; pode levar alguns minutos.',
+    descargando: (n: number) => `Baixando: ${n}%. O NB Sound vai reiniciar sozinho.`,
     sinConexion:
       'Ative os serviços on-line em «Privacidade e serviços on-line» para procurar atualizações.',
     noDisponible:

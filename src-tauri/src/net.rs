@@ -535,8 +535,16 @@ async fn consultar<R: tauri::Runtime>(
     use tauri_plugin_updater::UpdaterExt as _;
     red.autorizar(Servicio::Actualizaciones, MANIFIESTO)?;
     let manifiesto = MANIFIESTO.parse().map_err(|_| NsError::Internal)?;
+    let al_salir = app.clone();
     let actualizador = app
         .updater_builder()
+        // En Windows el instalador arranca y el proceso termina en el acto, sin
+        // `RunEvent::Exit`: hay que cerrar aquí, o quedan el audio y los puertos
+        // abiertos y la sesión sin guardar cuando la versión nueva intenta abrir.
+        .on_before_exit(move || {
+            crate::cerrar_servicios(&al_salir);
+            al_salir.cleanup_before_exit();
+        })
         .endpoints(vec![manifiesto])
         .and_then(tauri_plugin_updater::UpdaterBuilder::build)
         .map_err(|_| {
@@ -741,8 +749,23 @@ pub async fn instalar_actualizacion<R: tauri::Runtime>(
         return Ok(true);
     }
 
+    let avisar = app.clone();
+    let (mut bajado, mut dicho) = (0u64, 0u64);
     nueva
-        .download_and_install(|_, _| {}, || {})
+        .download_and_install(
+            move |trozo, total| {
+                use tauri::Emitter as _;
+                bajado += trozo as u64;
+                let Some(por_ciento) = total.and_then(|t| (bajado * 100).checked_div(t)) else {
+                    return;
+                };
+                if por_ciento > dicho {
+                    dicho = por_ciento;
+                    let _ = avisar.emit("actualizacion:avance", por_ciento);
+                }
+            },
+            || {},
+        )
         .await
         .map_err(|e| {
             tracing::warn!("no se pudo instalar la actualización");

@@ -187,6 +187,11 @@ export function actualizacionInstalar(): Promise<void> {
   return call<void>('actualizacion_instalar');
 }
 
+/** Cuánto lleva descargado la actualización, de 0 a 100. */
+export function alDescargarLaActualizacion(cada: (porCiento: number) => void): Promise<UnlistenFn> {
+  return escuchar<number>('actualizacion:avance', cada);
+}
+
 /** Empieza a instalarlo en segundo plano; el progreso llega con `alCambiarLosAgregados`. */
 export function agregadoInstalar(id: IdAgregado): Promise<void> {
   return call<void>('agregado_instalar', { id });

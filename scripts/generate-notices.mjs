@@ -208,7 +208,7 @@ Regenerate: \`node scripts/generate-notices.mjs\`
 | Component | Version | License | Source | Purpose |
 |---|---|---|---|---|
 | Chromaprint (\`fpcalc\`) | 1.6.2 | LGPL-2.1-or-later | https://github.com/acoustid/chromaprint | Acoustic fingerprint for AcoustID |
-| ONNX Runtime | 1.31.1 | MIT | https://github.com/microsoft/onnxruntime | Add-on inference |
+| ONNX Runtime | 1.32.0 | MIT | https://github.com/microsoft/onnxruntime | Add-on inference |
 | Inter | 4.x | OFL-1.1 | https://github.com/rsms/inter | Default interface typeface (\`static/fuentes/LICENCIAS.md\`) |
 | Fira Sans | 4.x | OFL-1.1 | https://github.com/mozilla/Fira | Optional typeface |
 | IBM Plex Sans | 6.x | OFL-1.1 | https://github.com/IBM/plex | Optional typeface |

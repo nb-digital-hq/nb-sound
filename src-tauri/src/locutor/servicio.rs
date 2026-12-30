@@ -185,9 +185,9 @@ impl Locutor {
         let carpeta = self.rutas.cache.join("locutor");
         let clave = format!(
             "{:016x}",
-            // «v2»: desde que la voz se normaliza por nivel eficaz; los clips
-            // de antes sonaban bajos y no se reutilizan.
-            semilla_de(&format!("v3|{}|{ritmo:.2}|{texto}", voz.id.carpeta()))
+            // El número sube cuando cambia cómo se dice algo: los clips de antes
+            // no se reutilizan.
+            semilla_de(&format!("v4|{}|{ritmo:.2}|{texto}", voz.id.carpeta()))
                 ^ voz.hablante.map_or(0, |h| h as u64)
         );
         let ruta = carpeta.join(format!("{clave}.pcm"));

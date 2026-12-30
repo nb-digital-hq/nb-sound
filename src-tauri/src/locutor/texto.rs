@@ -52,7 +52,7 @@ fn coma_decimal(idioma: &str) -> &'static str {
 }
 
 /// Cómo se llama cada letra, para deletrear siglas.
-fn nombre_letra(c: char, idioma: &str) -> &'static str {
+pub(super) fn nombre_letra(c: char, idioma: &str) -> &'static str {
     const ES: [&str; 26] = [
         "a",
         "be",

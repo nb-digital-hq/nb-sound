@@ -1150,6 +1150,25 @@
     text-decoration: none;
   }
 
+  /* Con menos sitio, las dos iguales y la carátula menor: el texto cabe siempre en la altura
+     mínima, que WebKit a veces no recalcula al cambiar el tamaño de la ventana. */
+  @container carcasa (max-width: 92rem) {
+    .heroe {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .marquesina,
+    .destacado {
+      min-height: 15.5rem;
+    }
+
+    .marquesina-portada,
+    .destacado-portada {
+      width: 5.75rem;
+      height: 5.75rem;
+    }
+  }
+
   @container carcasa (max-width: 70rem) {
     .heroe {
       grid-template-columns: minmax(0, 1fr);

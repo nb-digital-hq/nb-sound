@@ -552,7 +552,13 @@ impl Letras {
                         std::thread::sleep(Duration::from_millis(250));
                         continue;
                     }
+                    let turno = crate::karaoke::turno_si_falta_memoria();
                     let hubo = hilo.una(&db, &rutas, &mut cargado, &avisar);
+                    // Quien espera el turno necesita la memoria de este modelo.
+                    if turno.as_ref().is_some_and(crate::karaoke::Turno::esperan) {
+                        cargado = None;
+                    }
+                    drop(turno);
                     match hubo {
                         Ok(true) => continue,
                         Ok(false) => {}

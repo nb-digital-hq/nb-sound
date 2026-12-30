@@ -341,11 +341,14 @@ fn tocado(p: &Partes, c: &Cabeza) -> Option<Tocado> {
     if pelo > encima {
         return Some(Tocado::Banda);
     }
-    let ala = p
-        .ancho(-1.7, -0.6, &DE_TELA)
-        .map_or(0.0, |(a, b)| (c.eje - a).min(b - c.eje) / c.medio);
+    // Un ala sobresale por los dos lados; la visera de una gorra ladeada, solo por uno.
+    // Ladeado o de medio perfil, un sombrero enseña más ala de un lado que del otro.
+    let de_ala = p.ancho(-1.7, -0.3, &DE_TELA).is_some_and(|(a, b)| {
+        let (un, otro) = ((c.eje - a) / c.medio, (b - c.eje) / c.medio);
+        un.min(otro) > 1.2 && un + otro > 3.0
+    });
     let de_ropa = p.cuanto(c.encima(), &[Parte::Ropa])? > encima * 0.6;
-    Some(if ala > 1.6 {
+    Some(if de_ala {
         Tocado::Sombrero
     } else if de_ropa {
         Tocado::Gorro
@@ -640,6 +643,17 @@ mod tests {
         let ala = con(2.8, Parte::Puesto);
         assert_eq!(ala.tocado, Some(Tocado::Sombrero));
         assert_eq!(ala.color_tocado.as_deref(), Some("#c81414"));
+        let ladeado = |izq: f32, der: f32| {
+            persona(0.2, move |u, v| {
+                let copa = u.abs() < 1.1 && (-2.4..-0.9).contains(&v);
+                let ala = (-izq..der).contains(&u) && (-1.0..-0.6).contains(&v);
+                (copa || ala).then_some((Parte::Puesto, [120.0, 80.0, 40.0]))
+            })
+            .tocado
+        };
+        // La cara de prueba mide 1,2 a cada lado: 1,6 y 2,6 son un ala de 1,3 y 2,2 medias caras.
+        assert_eq!(ladeado(1.6, 2.6), Some(Tocado::Sombrero));
+        assert_eq!(ladeado(1.05, 2.2), Some(Tocado::Gorra));
         let gafas = |hondo: f32| {
             persona(0.2, move |u, v| {
                 let d = ((u.abs() - 0.5) / 0.4).hypot(v / 0.3);

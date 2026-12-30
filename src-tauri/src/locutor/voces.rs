@@ -83,21 +83,21 @@ pub const VOCES: [Voz; 17] = [
     },
     Voz {
         id: IdAgregado::VozEnUs1,
-        dialecto: Dialecto::EnEeuu,
+        dialecto: Dialecto::EnGenerico,
         hablante: None,
         nombre: "Emma",
         genero: Genero::Mujer,
     },
     Voz {
         id: IdAgregado::VozEnUs2,
-        dialecto: Dialecto::EnEeuu,
+        dialecto: Dialecto::EnGenerico,
         hablante: None,
         nombre: "Henry",
         genero: Genero::Hombre,
     },
     Voz {
         id: IdAgregado::VozEnUs3,
-        dialecto: Dialecto::EnEeuu,
+        dialecto: Dialecto::EnGenerico,
         hablante: None,
         nombre: "Grace",
         genero: Genero::Mujer,
@@ -111,7 +111,7 @@ pub const VOCES: [Voz; 17] = [
     },
     Voz {
         id: IdAgregado::VozEnUs5,
-        dialecto: Dialecto::EnEeuu,
+        dialecto: Dialecto::EnGenerico,
         hablante: None,
         nombre: "Samuel",
         genero: Genero::Hombre,
@@ -203,7 +203,7 @@ pub fn region(d: Dialecto) -> &'static str {
     match d {
         Dialecto::EsEspana => "ES",
         Dialecto::EsAmerica => "MX",
-        Dialecto::EnEeuu => "US",
+        Dialecto::EnEeuu | Dialecto::EnGenerico => "US",
         Dialecto::EnReinoUnido => "GB",
         Dialecto::PtBrasil => "BR",
         Dialecto::PtPortugal => "PT",
@@ -326,8 +326,7 @@ impl Sintetizador {
     ///
     /// [`NsError::Internal`] si el modelo falla.
     pub fn decir(&self, texto: &str, ritmo: f32) -> NsResult<Vec<f32>> {
-        let idioma = self.voz.dialecto.idioma();
-        let texto = super::numeros::expandir(&super::texto::preparar(texto, idioma), idioma);
+        let texto = super::libro::preparar(texto, self.voz.dialecto);
         let mut salida = Vec::new();
         // Frase a frase: frases largas degradan la prosodia de estos modelos.
         for frase in frases(&texto) {

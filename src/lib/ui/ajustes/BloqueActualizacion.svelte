@@ -8,7 +8,11 @@
 <script lang="ts">
   import { notificar } from '#lib/core/notificaciones.svelte.ts';
   import { NsError } from '#lib/core/ipc/index.ts';
-  import { actualizacionBuscar, actualizacionInstalar } from '#lib/core/ipc/aparte.ts';
+  import {
+    actualizacionBuscar,
+    actualizacionInstalar,
+    alDescargarLaActualizacion
+  } from '#lib/core/ipc/aparte.ts';
   import type { Actualizacion } from '#lib/bindings/index.ts';
   import { textosAparte } from '#lib/i18n/aparte.ts';
   import Spinner from '#lib/ui/Spinner.svelte';
@@ -53,7 +57,10 @@
 
   async function instalar() {
     ocupado = true;
-    mensaje = t.instalando;
+    mensaje = t.descargando(0);
+    const dejar = await alDescargarLaActualizacion((n) => {
+      mensaje = n < 100 ? t.descargando(n) : t.instalando;
+    });
     try {
       await actualizacionInstalar();
     } catch (error) {
@@ -61,6 +68,7 @@
       mensaje = err;
       notificar.error(err);
     } finally {
+      dejar();
       ocupado = false;
     }
   }

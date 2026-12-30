@@ -358,8 +358,8 @@ pub(super) fn artista_id(tx: &rusqlite::Transaction<'_>, nombre: &str) -> NsResu
         return Ok(id);
     }
     bd(tx.execute(
-        "INSERT INTO artistas (nombre, clave) VALUES (?1, ?2)",
-        params![nombre, clave],
+        "INSERT INTO artistas (id, nombre, clave) VALUES (?1, ?2, ?3)",
+        params![db::numero_nuevo(tx, db::Entidad::Artista)?, nombre, clave],
     ))?;
     Ok(tx.last_insert_rowid())
 }
@@ -386,8 +386,8 @@ pub(super) fn album_id(
     }
     let tipo = if a.tipo.is_empty() { "Album" } else { &a.tipo };
     bd(tx.execute(
-        "INSERT INTO albumes (artista_id, titulo, clave, tipo, anio, mbid, carpeta) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-        params![artista, a.album.trim(), clave, tipo, a.anio.filter(|y| (1000..=9999).contains(y)), a.mbid_lanzamiento, carpeta],
+        "INSERT INTO albumes (artista_id, titulo, clave, tipo, anio, mbid, carpeta, id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        params![artista, a.album.trim(), clave, tipo, a.anio.filter(|y| (1000..=9999).contains(y)), a.mbid_lanzamiento, carpeta, db::numero_nuevo(tx, db::Entidad::Album)?],
     ))?;
     Ok(Some(tx.last_insert_rowid()))
 }
@@ -437,8 +437,8 @@ pub fn dar_de_alta(
     bd(tx.execute(
         "INSERT INTO pistas (album_id, artista_id, titulo, artista_nombre, album_titulo, numero, duracion_seg,
                              anio, genero, isrc, mbid_grabacion, mbid_lanzamiento, tipo_lanzamiento,
-                             fuentes_etiquetado, ruta, tamano, sha256, bitrate_kbps, verificada)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)",
+                             fuentes_etiquetado, ruta, tamano, sha256, bitrate_kbps, verificada, id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)",
         params![
             album,
             artista,
@@ -459,6 +459,7 @@ pub fn dar_de_alta(
             huella,
             t.bitrate_kbps.filter(|b| *b > 0),
             a.verificada,
+            db::numero_nuevo(&tx, db::Entidad::Pista)?,
         ],
     ))?;
     let pista = tx.last_insert_rowid();

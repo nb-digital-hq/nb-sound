@@ -344,7 +344,17 @@ impl Traductor {
                     // se vuelve a mirar en un momento.
                     let listo = crate::onnx::ruta_fijada();
                     if listo {
-                        while hilo.una(&mut cargados, &avisar) {}
+                        loop {
+                            let turno = crate::karaoke::turno_si_falta_memoria();
+                            let hubo = hilo.una(&mut cargados, &avisar);
+                            // Quien espera el turno necesita la memoria de este modelo.
+                            if turno.as_ref().is_some_and(crate::karaoke::Turno::esperan) {
+                                cargados = Cargados::default();
+                            }
+                            if !hubo {
+                                break;
+                            }
+                        }
                     }
                     let espera = if listo { 60_000 } else { 250 };
                     match rx.recv_timeout(Duration::from_millis(espera)) {

@@ -55,28 +55,49 @@ fn plegada(palabra: &str) -> String {
     palabra.nfd().filter(char::is_ascii).collect()
 }
 
+/// Con una tilde de las de aquí, la palabra es de aquí: «León», «héroes», «reunión».
+fn con_tilde_nuestra(palabra: &str) -> bool {
+    palabra != "beyoncé" && palabra.contains(|c| "áéíóúñâêôãõç".contains(c))
+}
+
 /// Ortografía que ni el español ni el portugués tienen: la palabra no está en la tabla,
 /// pero tampoco se lee con las reglas de aquí.
+///
+/// «ee», «oo» y «th» no bastan: «leer», «coordinar», «voou» o, en un libro antiguo,
+/// «theatro». Hace falta que además no acabe como las de aquí o que lleve «w» o «k».
 fn escrita_en_ingles(p: &str) -> bool {
-    const GRUPOS: [&str; 9] = ["sh", "ck", "th", "ght", "wh", "ee", "oo", "ow", "tch"];
-    p.len() > 3 && p.is_ascii() && GRUPOS.iter().any(|g| p.contains(g))
+    const SOLO_INGLESES: [&str; 6] = ["sh", "ck", "ght", "wh", "ow", "tch"];
+    const DUDOSOS: [&str; 3] = ["ee", "oo", "th"];
+    if p.len() < 4 || !p.is_ascii() {
+        return false;
+    }
+    // «deshacer», «deshonra»: la «h» es de la palabra, y no del grupo.
+    let p = p.replacen("desh", "des", 1);
+    let de_aqui = p.ends_with(|c| "aeioumnsrldz".contains(c)) && !p.contains(['w', 'k']);
+    SOLO_INGLESES.iter().any(|g| p.contains(g))
+        || (!de_aqui && DUDOSOS.iter().any(|g| p.contains(g)))
 }
 
 /// Qué piezas de una frase se dicen a la inglesa. Una palabra que existe en los dos
-/// idiomas toma el de su vecina: «come» en «Come Together», no en «come pan».
-pub(super) fn cuales(piezas: &[String], idioma: &str) -> Vec<bool> {
+/// idiomas toma el de su vecina: «come» en «Come Together», no en «come pan». Si la
+/// vecina es un nombre propio y ella no, sigue siendo de aquí: «Harry come pan».
+pub(super) fn cuales(piezas: &[String], mayusculas: &[bool], idioma: &str) -> Vec<bool> {
     let clases: Vec<Option<bool>> = piezas
         .iter()
         .map(|p| match tabla().get(plegada(p).as_str()) {
+            _ if con_tilde_nuestra(p) => None,
             Some(e) if idioma == "pt" => Some(!e.en_portugues),
             Some(e) => Some(!e.en_espanol),
             None => escrita_en_ingles(p).then_some(true),
         })
         .collect();
-    let segura = |k: Option<usize>| k.and_then(|k| clases.get(k)) == Some(&Some(true));
+    let mayuscula = |k: usize| mayusculas.get(k).copied().unwrap_or_default();
+    let segura = |de: usize, k: Option<usize>| {
+        k.is_some_and(|k| clases.get(k) == Some(&Some(true)) && (mayuscula(de) || !mayuscula(k)))
+    };
     (0..piezas.len())
         .map(|k| match clases[k] {
-            Some(false) => segura(k.checked_sub(1)) || segura(Some(k + 1)),
+            Some(false) => segura(k, k.checked_sub(1)) || segura(k, Some(k + 1)),
             c => c.is_some(),
         })
         .collect()
@@ -324,7 +345,7 @@ mod pruebas {
         assert_eq!(es("Michael Jackson"), "mˈaɪkel ʝˈakson");
         assert_eq!(es("Drake"), "dɾˈeɪk");
         assert_eq!(es("Beyoncé"), es("Beyonce"));
-        assert_eq!(es("en bi Sound"), "en bˈi sˈaʊnd");
+        assert_eq!(es("en bi Sound"), "em bˈi sˈaʊnd");
     }
 
     /// La primera tabla se dejó las más comunes: sin ellas, medio repertorio se leía mal.
@@ -338,7 +359,7 @@ mod pruebas {
         }
         assert_eq!(es("Bad Bunny"), "bˈad bˈani");
         assert_eq!(es("Billie Jean"), "bˈili ʝˈin");
-        assert_eq!(es("Imagine"), "imˈaʝin");
+        assert_eq!(es("Imagine Dragons").split(' ').next(), Some("imˈaʝin"));
     }
 
     #[test]
@@ -358,17 +379,51 @@ mod pruebas {
             .split(' ')
             .map(str::to_owned)
             .collect();
-        assert!(cuales(&frase, "es").iter().all(|x| !x));
+        assert!(cuales(&frase, &[], "es").iter().all(|x| !x));
     }
 
     #[test]
     fn la_palabra_de_dos_idiomas_toma_el_de_su_vecina() {
         let v = |t: &str| {
             let p: Vec<String> = t.split(' ').map(str::to_owned).collect();
-            cuales(&p, "es")
+            let m: Vec<bool> = p
+                .iter()
+                .map(|x| x.starts_with(char::is_uppercase))
+                .collect();
+            let p: Vec<String> = p.iter().map(|x| x.to_lowercase()).collect();
+            cuales(&p, &m, "es")
         };
         assert_eq!(v("come together"), [true, true]);
         assert_eq!(v("come pan"), [false, false]);
+        assert_eq!(v("Come Together"), [true, true]);
+        assert_eq!(v("Harry come pan"), [true, false, false]);
+        assert_eq!(v("Harry lee la carta"), [true, false, false, false]);
+        assert_eq!(v("Harper Lee"), [true, true]);
+        assert_eq!(v("Lee la carta"), [false, false, false]);
+    }
+
+    /// Salieron de medir con libros enteros: se decían con sonidos ingleses.
+    #[test]
+    fn las_palabras_corrientes_de_un_libro_son_de_aqui() {
+        let ninguna = |t: &str, idioma: &str| {
+            for p in t.split(' ') {
+                assert_eq!(cuales(&[p.to_owned()], &[], idioma), [false], "{p}");
+            }
+        };
+        ninguna(
+            "leer lee leen creer creen creencia poseer proveer reemplazar coordinar cooperar \
+             deshacer deshonra indeshacible invisible irresistible inevitable irresponsable \
+             polka semi caín león héroes reunión imagine",
+            "es",
+        );
+        ninguna(
+            "nas quiz costumes crimes serve classes vice actual bronze rude zero lazer creem \
+             preencher voou perdoou theatro catholicos sympathia deshonra põem boné",
+            "pt",
+        );
+        for p in ["Fleetwood", "Dickens", "Washington", "Hawthorne", "Shelley"] {
+            assert_eq!(cuales(&[p.to_lowercase()], &[true], "es"), [true], "{p}");
+        }
     }
 
     #[test]

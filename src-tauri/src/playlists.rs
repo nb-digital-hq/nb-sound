@@ -594,9 +594,13 @@ pub fn crear(db: &BaseDeDatos, nombre: &str, descripcion: Option<&str>) -> NsRes
     let tx = db::transaccion_de_escritura(&mut conn)?;
     let nombre = validar_nombre(&tx, nombre, None)?;
     bd(tx.execute(
-        "INSERT INTO playlists (nombre, descripcion, tipo, subtipo, origen)
-         VALUES (?1, ?2, 'manual', 'usuario', 'usuario')",
-        rusqlite::params![nombre, descripcion.map(str::trim).filter(|d| !d.is_empty())],
+        "INSERT INTO playlists (nombre, descripcion, tipo, subtipo, origen, id)
+         VALUES (?1, ?2, 'manual', 'usuario', 'usuario', ?3)",
+        rusqlite::params![
+            nombre,
+            descripcion.map(str::trim).filter(|d| !d.is_empty()),
+            db::numero_nuevo(&tx, db::Entidad::Playlist)?
+        ],
     ))?;
     let id = tx.last_insert_rowid();
     bd(tx.commit())?;
@@ -716,9 +720,13 @@ pub fn duplicar(db: &BaseDeDatos, id: i64) -> NsResult<i64> {
         }
     };
     bd(tx.execute(
-        "INSERT INTO playlists (nombre, descripcion, tipo, subtipo, origen)
-         VALUES (?1, ?2, 'manual', 'usuario', 'usuario')",
-        rusqlite::params![nombre, descripcion],
+        "INSERT INTO playlists (nombre, descripcion, tipo, subtipo, origen, id)
+         VALUES (?1, ?2, 'manual', 'usuario', 'usuario', ?3)",
+        rusqlite::params![
+            nombre,
+            descripcion,
+            db::numero_nuevo(&tx, db::Entidad::Playlist)?
+        ],
     ))?;
     let copia = tx.last_insert_rowid();
     for (posicion, pista) in orden.iter().enumerate() {
@@ -859,10 +867,15 @@ pub fn reflejar_favorita(tx: &Transaction<'_>, pista: i64, favorita: bool) -> Ns
             let (nombre, descripcion) = nombre_automatico(CLAVE_ME_GUSTA, None).unwrap_or_default();
             bd(tx.execute(
                 "INSERT INTO playlists (nombre, descripcion, tipo, subtipo, origen, regla,
-                                        clave_auto, anclada, auto_actualizable)
+                                        clave_auto, anclada, auto_actualizable, id)
                  VALUES (?2, ?3, 'sistema',
-                         'favoritos', 'sistema', '{\"tipo\":\"favoritos\"}', ?1, 1, 1)",
-                rusqlite::params![CLAVE_ME_GUSTA, nombre, descripcion],
+                         'favoritos', 'sistema', '{\"tipo\":\"favoritos\"}', ?1, 1, 1, ?4)",
+                rusqlite::params![
+                    CLAVE_ME_GUSTA,
+                    nombre,
+                    descripcion,
+                    db::numero_nuevo(tx, db::Entidad::Playlist)?
+                ],
             ))?;
             let id = tx.last_insert_rowid();
             // Nace con todas las favoritas que ya hubiera, no solo con esta: pudo

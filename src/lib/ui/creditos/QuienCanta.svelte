@@ -33,7 +33,12 @@
   const t = textosCreditos;
   const MAX_PERSONAS = 12;
   /** Por qué se sabe. */
-  const DE_DONDE = { creditos: t.una, voz: t.supuesto, letra: t.deLaLetra, usuario: t.tuyo };
+  const DE_DONDE = $derived({
+    creditos: t.una,
+    voz: t.supuesto,
+    letra: t.deLaLetra,
+    usuario: t.tuyo
+  });
 
   let sabido = $state<QuienCanta | null>(null);
   let letra = $state<LineaTemporizada[]>([]);

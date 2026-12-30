@@ -38,12 +38,12 @@
   import { estudio } from './estado.svelte.ts';
 
   const t = textosEstudio.versiones;
-  const MODOS: readonly [ModoRejilla, NombreDeIcono, string][] = [
+  const MODOS = $derived<readonly [ModoRejilla, NombreDeIcono, string][]>([
     ['sm', 'cuadriculaPequena', textos.biblioteca.densidad.gridSm],
     ['md', 'cuadricula', textos.biblioteca.densidad.gridMd],
     ['lg', 'cuadriculaGrande', textos.biblioteca.densidad.gridLg],
     ['lista', 'lista', textos.biblioteca.densidad.lista]
-  ];
+  ]);
 
   let estilos = $state<EstiloEstudio[]>([]);
   let canciones = $state.raw<CancionConVersiones[] | null>(null);

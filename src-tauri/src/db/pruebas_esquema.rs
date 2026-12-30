@@ -679,3 +679,23 @@ fn borrar_una_sesion_del_dj_se_lleva_sus_pistas_y_eventos() {
         1
     );
 }
+
+/// El teléfono conoce cada canción por su número: si el de una borrada pasara a
+/// otra, la tomaría por la misma y sonaría el audio de antes.
+#[test]
+fn el_numero_de_lo_borrado_no_vuelve_a_salir() {
+    use super::{numero_nuevo, transaccion_de_escritura, Entidad};
+    let (_db, mut conn) = base();
+    sembrar(&conn);
+    let tx = transaccion_de_escritura(&mut conn).unwrap();
+    assert_eq!(numero_nuevo(&tx, Entidad::Pista).unwrap(), 101);
+    tx.execute_batch(
+        "DELETE FROM pistas WHERE id = 100; DELETE FROM albumes WHERE id = 10;
+         DELETE FROM artistas WHERE id = 1;",
+    )
+    .unwrap();
+    assert_eq!(numero_nuevo(&tx, Entidad::Pista).unwrap(), 101);
+    assert_eq!(numero_nuevo(&tx, Entidad::Album).unwrap(), 11);
+    assert_eq!(numero_nuevo(&tx, Entidad::Artista).unwrap(), 2);
+    assert_eq!(numero_nuevo(&tx, Entidad::Playlist).unwrap(), 1);
+}

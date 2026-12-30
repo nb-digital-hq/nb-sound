@@ -20,7 +20,7 @@
 
 use std::collections::HashMap;
 
-use super::extranjero;
+use super::{extranjero, ritmo};
 
 /// El idioma y la variante de una voz.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,6 +32,10 @@ pub enum Dialecto {
     PtBrasil,
     PtPortugal,
     EnEeuu,
+    /// Voces de EE. UU. entrenadas con la escritura «en» genérica de eSpeak NG: nunca
+    /// vieron «æ», «ɚ» ni «oʊ», y con ellas «answered» se oye «insted». Lo dice la ficha
+    /// de cada voz (`espeak.voice`).
+    EnGenerico,
     EnReinoUnido,
 }
 
@@ -41,7 +45,7 @@ impl Dialecto {
         match self {
             Self::EsEspana | Self::EsAmerica => "es",
             Self::PtBrasil | Self::PtPortugal => "pt",
-            Self::EnEeuu | Self::EnReinoUnido => "en",
+            Self::EnEeuu | Self::EnGenerico | Self::EnReinoUnido => "en",
         }
     }
 }
@@ -73,11 +77,26 @@ fn piezas(texto: &str) -> Vec<String> {
     v
 }
 
+/// Qué piezas empiezan por mayúscula, en el mismo orden que [`piezas`].
+fn mayusculas(texto: &str) -> Vec<bool> {
+    let mut v = Vec::new();
+    let mut dentro = false;
+    for c in texto.chars() {
+        let letra = c.is_alphabetic() || c == '\'';
+        if letra && !dentro {
+            v.push(c.is_uppercase());
+        } else if PUNTUACION.contains(&c) {
+            v.push(false);
+        }
+        dentro = letra;
+    }
+    v
+}
+
 /// Convierte un texto (ya con los números en letra) en la cadena de fonemas que
 /// espera la voz.
 #[must_use]
 pub fn fonemas(texto: &str, dialecto: Dialecto, dic: Option<&Diccionario>) -> String {
-    let mut salida = String::new();
     // El final de la palabra anterior, para los alófonos que cruzan palabras.
     let mut previo = Previo::Pausa;
     let piezas = piezas(texto);
@@ -85,16 +104,16 @@ pub fn fonemas(texto: &str, dialecto: Dialecto, dic: Option<&Diccionario>) -> St
     let inglesas = if idioma == "en" {
         vec![false; piezas.len()]
     } else {
-        extranjero::cuales(&piezas, idioma)
+        extranjero::cuales(&piezas, &mayusculas(texto), idioma)
     };
+    let mut frase: Vec<ritmo::Pieza> = Vec::with_capacity(piezas.len());
     for (p, inglesa) in piezas.into_iter().zip(inglesas) {
         if p.chars().all(|c| PUNTUACION.contains(&c)) {
-            // Pegado a la palabra, como lo escribe eSpeak NG (y como se entrenaron
-            // las voces): «ˈola, amˈiɣos.». Un espacio delante era una pausa de más.
-            let largo = salida.trim_end().len();
-            salida.truncate(largo);
-            salida.push_str(&p);
-            salida.push(' ');
+            frase.push(ritmo::Pieza {
+                fonemas: p.clone(),
+                palabra: p,
+                signo: true,
+            });
             previo = Previo::Pausa;
             continue;
         }
@@ -107,20 +126,27 @@ pub fn fonemas(texto: &str, dialecto: Dialecto, dic: Option<&Diccionario>) -> St
             _ if matches!(dicha, Some(Some(_))) => dicha.flatten().unwrap_or_default(),
             Dialecto::EsEspana | Dialecto::EsAmerica => espanol(&p, dialecto, previo),
             Dialecto::PtBrasil | Dialecto::PtPortugal => portugues(&p, dialecto),
-            Dialecto::EnEeuu => ingles(&p, dic, false),
-            Dialecto::EnReinoUnido => ingles(&p, dic, true),
+            Dialecto::EnEeuu | Dialecto::EnGenerico | Dialecto::EnReinoUnido => {
+                ingles(&p, dic, dialecto)
+            }
         };
-        // «n» ante velar suena «ŋ» también entre palabras («un gato»).
-        if idioma == "es"
-            && salida.ends_with("n ")
-            && f.trim_start_matches(['ˈ', 'ˌ'])
-                .starts_with(['k', 'ɡ', 'x'])
-        {
-            salida.truncate(salida.len() - 2);
-            salida.push_str("ŋ ");
-        }
         previo = Previo::de(&f);
-        salida.push_str(&f);
+        frase.push(ritmo::Pieza {
+            palabra: p,
+            fonemas: f,
+            signo: false,
+        });
+    }
+    ritmo::aplicar(&mut frase, dialecto);
+
+    let mut salida = String::new();
+    for pieza in &frase {
+        // El signo, pegado a la palabra, como lo escribe eSpeak NG (y como se entrenaron
+        // las voces): «ˈola, amˈiɣos.». Un espacio delante era una pausa de más.
+        if pieza.signo {
+            salida.truncate(salida.trim_end().len());
+        }
+        salida.push_str(&pieza.fonemas);
         salida.push(' ');
     }
     // Las vocales nasales y demás, descompuestas: la voz conoce «ɐ» y la tilde
@@ -156,13 +182,6 @@ impl Previo {
 
 // --- Español ------------------------------------------------------------------
 
-/// Palabras átonas: no llevan acento en la frase.
-const ATONAS_ES: [&str; 35] = [
-    "el", "la", "los", "las", "lo", "un", "una", "unos", "de", "del", "al", "a", "en", "y", "e",
-    "o", "u", "que", "se", "me", "te", "mi", "tu", "su", "por", "con", "mis", "tus", "sus", "nos",
-    "os", "le", "les", "sin", "ni",
-];
-
 #[derive(Debug, Clone, PartialEq)]
 struct Fono {
     s: String,
@@ -194,6 +213,10 @@ fn es_vocal_letra(c: char) -> bool {
 fn espanol(palabra: &str, dialecto: Dialecto, previo: Previo) -> String {
     if palabra == "muy" {
         return "mˈuj".into();
+    }
+    // Los adverbios en «-mente» llevan dos acentos: el del adjetivo y el suyo.
+    if let Some(adjetivo) = adjetivo_de(palabra) {
+        return format!("{}mˈente", espanol(adjetivo, dialecto, previo));
     }
     let cs: Vec<char> = palabra.chars().filter(|c| *c != '\'').collect();
     let seseo = dialecto == Dialecto::EsAmerica;
@@ -233,9 +256,15 @@ fn espanol(palabra: &str, dialecto: Dialecto, previo: Previo) -> String {
             'g' => fs.push(f("ɡ")),
             'j' => fs.push(f("x")),
             'l' if sig == Some('l') => {
-                fs.push(f(if seseo { "ʝ" } else { "ʎ" }));
+                fs.push(f(match (seseo, i) {
+                    (true, 0) => "ʝ",
+                    (true, _) => "jj",
+                    (false, _) => "ʎ",
+                }));
                 i += 1;
             }
+            // «escena» con seseo tiene una sola «s».
+            's' if seseo && sig == Some('c') && ante_ei(sig2) => {}
             'r' if sig == Some('r') => {
                 fs.push(f("r"));
                 i += 1;
@@ -269,6 +298,16 @@ fn espanol(palabra: &str, dialecto: Dialecto, previo: Previo) -> String {
     silabear_y_acentuar(fs, palabra, previo)
 }
 
+/// El adjetivo de un adverbio en «-mente». «Aumente» o «implemente» son verbos.
+fn adjetivo_de(palabra: &str) -> Option<&str> {
+    let adjetivo = palabra.strip_suffix("mente")?;
+    let verbo = ["ple", "cre", "cle", "vehe"]
+        .iter()
+        .any(|v| adjetivo.ends_with(v));
+    (adjetivo.chars().count() >= 4 && !verbo && adjetivo.ends_with(['a', 'e', 'l', 'z', 'r', 'n']))
+        .then_some(adjetivo)
+}
+
 /// Raíces en que la «x» suena como «j».
 const X_COMO_JOTA: [&str; 6] = ["méxic", "mexic", "texas", "oaxac", "xavier", "ximena"];
 
@@ -294,11 +333,30 @@ fn semivocales(fs: &mut [Fono]) {
 
 /// Escribe los fonemas con la marca de acento delante de la vocal tónica, como
 /// hace eSpeak NG (y como se entrenaron las voces).
-fn marcar(fs: &[Fono], tonica: Option<usize>) -> String {
+///
+/// Las sílabas de antes llevan un acento secundario, una sí y una no desde la primera y
+/// nunca pegado al principal: «kˌoɾaθˈon», «ˌarepˌentimjˈento».
+fn marcar(fs: &[Fono], tonica: Option<usize>, portugues: bool) -> String {
     let mut out = String::new();
+    let antes = tonica.map_or(0, |t| fs[..t].iter().filter(|x| x.vocal).count());
+    let detras = tonica.map_or(0, |t| fs[t + 1..].iter().filter(|x| x.vocal).count());
+    // En portugués también la lleva la única sílaba de antes, si detrás queda otra y no
+    // está trabada: «pˌaɾˈɛsy», pero «estˈavæ» y «akˈi».
+    let unica = portugues && antes == 1 && detras > 0 && {
+        let primera = fs.iter().position(|x| x.vocal).unwrap_or(0);
+        !(fs.get(primera + 1)
+            .is_some_and(|x| matches!(x.s.as_str(), "s" | "ʃ"))
+            && fs.get(primera + 2).is_some_and(|x| !x.vocal))
+    };
+    let mut silaba = 0;
     for (k, x) in fs.iter().enumerate() {
         if Some(k) == tonica {
             out.push('ˈ');
+        } else if x.vocal {
+            if (silaba == 0 && unica) || (silaba % 2 == 0 && silaba + 2 <= antes) {
+                out.push('ˌ');
+            }
+            silaba += 1;
         }
         out.push_str(&x.s);
     }
@@ -312,7 +370,7 @@ fn silabear_y_acentuar(mut fs: Vec<Fono>, palabra: &str, previo: Previo) -> Stri
     // Acento: la tilde manda; si no, llana si acaba en vocal, n o s; si no, aguda.
     let tonica = if let Some(&k) = nucleos.iter().find(|&&k| fs[k].tilde) {
         Some(k)
-    } else if nucleos.is_empty() || (nucleos.len() == 1 && ATONAS_ES.contains(&palabra)) {
+    } else if nucleos.is_empty() {
         None
     } else {
         let ultima = palabra.chars().last().unwrap_or('a');
@@ -342,33 +400,72 @@ fn silabear_y_acentuar(mut fs: Vec<Fono>, palabra: &str, previo: Previo) -> Stri
             fs[k].s = x.into();
         }
     }
-    // «n» ante velar: «ŋ» («tˈeŋɡo», «ˈaŋxel»); ante «b, p, m»: «m».
+    // La «e» tónica trabada por nasal se abre: «ðˈɛntɾo».
+    if let Some(t) = tonica {
+        let trabada = fs.get(t + 1).is_some_and(|x| x.s == "n")
+            && fs
+                .get(t + 2)
+                .is_some_and(|x| !x.vocal && x.s != "j" && x.s != "w");
+        if fs[t].s == "e" && trabada {
+            fs[t].s = "ɛ".into();
+        }
+    }
+    // «n» ante velar sonora o fricativa: «ŋ» («tˈɛŋɡo», «ˈaŋxel»); ante «b, p, m»: «m».
     for k in 0..fs.len().saturating_sub(1) {
         if fs[k].s == "n" {
             match fs[k + 1].s.as_str() {
-                "k" | "ɡ" | "x" => fs[k].s = "ŋ".into(),
+                "ɡ" | "x" => fs[k].s = "ŋ".into(),
                 "b" | "p" | "m" => fs[k].s = "m".into(),
                 _ => {}
             }
         }
     }
-    marcar(&fs, tonica)
+    marcar(&fs, tonica, false)
 }
 
 // --- Portugués ------------------------------------------------------------------
 
-const ATONAS_PT: [&str; 22] = [
-    "o", "a", "os", "as", "um", "uma", "de", "do", "da", "dos", "das", "em", "no", "na", "e",
-    "que", "se", "me", "te", "por", "com", "ao",
-];
-
 fn portugues(palabra: &str, dialecto: Dialecto) -> String {
     const VOCALES: &str = "aeiouáéíóúâêôãõ";
     let brasil = dialecto == Dialecto::PtBrasil;
-    // La conjunción «e» suena «i».
-    if palabra == "e" {
-        return "i".into();
+    // «estar», «escola»: en Portugal la «e» de delante no suena.
+    if !brasil && palabra != "este" && palabra != "esta" && palabra.chars().count() > 5 {
+        if let Some(resto) = palabra.strip_prefix("es") {
+            if resto.starts_with(['t', 'c', 'p']) {
+                return format!("ʃ{}", portugues(resto, dialecto));
+            }
+        }
     }
+    match palabra {
+        // La conjunción suena «i».
+        "e" => return "i".into(),
+        "lhe" => return if brasil { "ʎˈy" } else { "ʎˈɨ" }.into(),
+        "lhes" => return if brasil { "ʎˈys" } else { "ʎˈɨʃ" }.into(),
+        "ainda" => {
+            return if brasil {
+                "ˌaˈiŋdæ"
+            } else {
+                "ˌɐˈiŋdɐ"
+            }
+            .into()
+        }
+        "com" if !brasil => return "kˈom".into(),
+        // La nasal que no se escribe.
+        "muito" | "muitos" | "muita" | "muitas" => {
+            let fin = match (&palabra[4..], brasil) {
+                ("o", _) => "ʊ",
+                ("os", true) => "ʊs",
+                ("os", false) => "ʊʃ",
+                ("a", true) => "æ",
+                ("a", false) => "ɐ",
+                (_, true) => "æs",
+                (_, false) => "ɐʃ",
+            };
+            return format!("mwˈiŋt{fin}");
+        }
+        _ => {}
+    }
+    let abierta = acento_abierto(palabra);
     let cs: Vec<char> = palabra.chars().filter(|c| *c != '\'').collect();
     let n = cs.len();
     // Sílaba tónica por letras: tilde, o la regla de las llanas.
@@ -407,7 +504,7 @@ fn portugues(palabra: &str, dialecto: Dialecto) -> String {
             }
             'ã' if sig == Some('e') => {
                 fs.push(v("ɐ̃", true));
-                fs.push(f("y"));
+                fs.push(f(if brasil { "y" } else { "j" }));
                 i += 1;
             }
             'õ' if sig == Some('e') => {
@@ -459,7 +556,7 @@ fn portugues(palabra: &str, dialecto: Dialecto) -> String {
                 fs.push(v(base, tilde));
             }
             'l' if sig == Some('h') => {
-                fs.push(f("ʎ"));
+                fs.push(f(if i == 0 || !brasil { "ʎ" } else { "lj" }));
                 i += 1;
             }
             'n' if sig == Some('h') => {
@@ -526,7 +623,13 @@ fn portugues(palabra: &str, dialecto: Dialecto) -> String {
                     fs.push(f("s"));
                 }
             }
-            'z' => fs.push(f(if sig.is_none() { "s" } else { "z" })),
+            'z' => fs.push(f(match (sig, brasil) {
+                (Some(_), _) => "z",
+                (None, true) => "s",
+                (None, false) => "ʃ",
+            })),
+            // Doble en los nombres y en la ortografía antigua: suena una.
+            'l' if sig == Some('l') => {}
             'l' => {
                 if !vocal_sig && brasil {
                     // La «l» de cierre en Brasil es una «u» breve («brazˈiʊ»).
@@ -553,6 +656,18 @@ fn portugues(palabra: &str, dialecto: Dialecto) -> String {
             }
         }
     }
+    // «fui», «partiu»: en portugués la segunda es la que se apoya.
+    for k in 1..fs.len() {
+        let par = fs[k - 1].vocal && fs[k].vocal && !fs[k].tilde && !fs[k - 1].tilde;
+        let deslizada = match (fs[k - 1].s.as_str(), fs[k].s.as_str()) {
+            ("u", "i") => "ɪ",
+            ("i", "u") => "ʊ",
+            _ => continue,
+        };
+        if par {
+            fs[k] = f(deslizada);
+        }
+    }
     semivocales(&mut fs);
     // «ou» se escribe «ow» («ˈowtɾʊ»).
     for k in 1..fs.len() {
@@ -567,7 +682,7 @@ fn portugues(palabra: &str, dialecto: Dialecto) -> String {
     }
     let tonica_idx = if nucleos.iter().any(|&k| fs[k].tilde) {
         nucleos.iter().position(|&k| fs[k].tilde)
-    } else if nucleos.len() == 1 && ATONAS_PT.contains(&palabra) {
+    } else if nucleos.len() == 1 && ritmo::es_atona_pt(palabra) {
         None
     } else if llana && nucleos.len() > 1 {
         Some(nucleos.len() - 2)
@@ -577,16 +692,56 @@ fn portugues(palabra: &str, dialecto: Dialecto) -> String {
     // Reducción de las átonas finales, como eSpeak NG: en Brasil -e «y», -o «ʊ»
     // y -a «æ»; en Portugal -e «ɨ», -o «ʊ» y la «a» átona «ɐ».
     let ultima = *nucleos.last().unwrap_or(&0);
+    // Ante «m, n, ɲ» y vocal, la «a» se nasaliza: «kˈɐ̃mæ», «kˌæmˈiɲʊ».
+    let ante_nasal = |fs: &[Fono], k: usize| {
+        fs.get(k + 1)
+            .is_some_and(|x| matches!(x.s.as_str(), "m" | "n" | "ɲ"))
+            && fs.get(k + 2).is_some_and(|x| x.vocal)
+    };
     for (j, &k) in nucleos.iter().enumerate() {
         if Some(j) == tonica_idx {
+            if fs[k].s == "a" && ante_nasal(&fs, k) {
+                fs[k].s = "ɐ̃".into();
+            } else if fs[k].s == "a"
+                && !brasil
+                && fs.get(k + 1).is_some_and(|x| x.s == "l")
+                && fs.get(k + 2).is_none_or(|x| !x.vocal)
+            {
+                fs[k].s = "ɑ".into();
+            } else if abierta {
+                match fs[k].s.as_str() {
+                    "e" => fs[k].s = "ɛ".into(),
+                    "o" => fs[k].s = "ɔ".into(),
+                    _ => {}
+                }
+            }
             continue;
         }
-        let final_de_palabra = k == ultima && fs[k + 1..].iter().all(|x| x.s == "s" || x.s == "z");
+        let pretonica = tonica_idx.is_some_and(|t| j < t);
+        if brasil && pretonica && fs[k].s == "a" && ante_nasal(&fs, k) {
+            fs[k].s = "æ".into();
+            continue;
+        }
+        let final_de_palabra = k == ultima
+            && fs[k + 1..]
+                .iter()
+                .all(|x| matches!(x.s.as_str(), "s" | "z" | "ʃ"));
+        // Con acento secundario, o apoyada en «ɪ, ʊ», en Portugal no se cierra.
+        let apoyada = fs
+            .get(k + 1)
+            .is_some_and(|x| matches!(x.s.as_str(), "ɪ" | "ʊ" | "w"));
+        let secundaria = pretonica && j % 2 == 0;
+        let trabada_en_l =
+            fs.get(k + 1).is_some_and(|x| x.s == "l") && fs.get(k + 2).is_none_or(|x| !x.vocal);
         let nuevo = match (fs[k].s.as_str(), final_de_palabra, brasil) {
+            ("a", _, false) if trabada_en_l => Some("ɑ"),
+            ("e" | "o", false, false) if apoyada => None,
+            ("e", false, false) if secundaria => None,
             ("e", true, true) => Some("y"),
             ("e", true, false) => Some("ɨ"),
             ("o", true, _) => Some("ʊ"),
-            ("a", true, true) => Some("æ"),
+            // «a», «da», «na», «as»: sueltas no se reducen.
+            ("a", true, true) if nucleos.len() > 1 => Some("æ"),
             ("a", _, false) => Some("ɐ"),
             // En Portugal las átonas se cierran también dentro de la palabra.
             ("o", false, false) => Some("u"),
@@ -609,10 +764,101 @@ fn portugues(palabra: &str, dialecto: Dialecto) -> String {
             }
         }
     }
-    marcar(&fs, tonica_idx.map(|t| nucleos[t]))
+    marcar(&fs, tonica_idx.map(|t| nucleos[t]), true)
 }
 
 // --- Inglés -----------------------------------------------------------------------
+
+/// Las terminaciones portuguesas con «e» u «o» tónica abierta. No se escribe y hay que
+/// saberlo; estas aciertan casi siempre, y lo que no se sabe se deja cerrado.
+const ABIERTAS_PT: [&str; 44] = [
+    "esta", "erto", "erta", "essa", "erna", "erno", "eto", "ecto", "esto", "ece", "ebre", "erra",
+    "ersa", "eca", "ela", "ervo", "era", "eram", "ero", "eve", "ora", "ola", "osa", "osso", "ossa",
+    "ote", "osta", "ota", "orte", "olo", "oro", "orta", "obre", "ode", "orda", "ova", "ogo", "elo",
+    "este", "erva", "osos", "olta", "el", "ol",
+];
+/// Las que acaban igual y la llevan cerrada.
+const CERRADAS_PT: [&str; 34] = [
+    "besta",
+    "teve",
+    "esteve",
+    "deteve",
+    "pela",
+    "pelo",
+    "esposa",
+    "grosso",
+    "sobre",
+    "alcova",
+    "fogo",
+    "jogo",
+    "preto",
+    "estrela",
+    "cabelo",
+    "este",
+    "deste",
+    "neste",
+    "soneto",
+    "folheto",
+    "leitora",
+    "professora",
+    "senhores",
+    "gelo",
+    "selo",
+    "zelo",
+    "apelo",
+    "desespero",
+    "espero",
+    "tempero",
+    "bolo",
+    "lobo",
+    "novo",
+    "povo",
+];
+/// Las que la llevan sin seguir la terminación.
+const SUELTAS_PT: [&str; 30] = [
+    "velho",
+    "velha",
+    "mulheres",
+    "maior",
+    "menor",
+    "melhor",
+    "pior",
+    "maiores",
+    "menores",
+    "melhores",
+    "piores",
+    "começa",
+    "peça",
+    "moda",
+    "roda",
+    "modo",
+    "tivesse",
+    "pudesse",
+    "fizesse",
+    "quisesse",
+    "estivesse",
+    "houvesse",
+    "trouxesse",
+    "qualquer",
+    "sequer",
+    "quiser",
+    "puder",
+    "pede",
+    "impede",
+    "sete",
+];
+
+fn acento_abierto(palabra: &str) -> bool {
+    let singular = palabra.strip_suffix('s').unwrap_or(palabra);
+    if CERRADAS_PT.contains(&singular) {
+        return false;
+    }
+    SUELTAS_PT.contains(&singular)
+        || SUELTAS_PT.contains(&palabra)
+        || ABIERTAS_PT
+            .iter()
+            .any(|t| singular.ends_with(t) || palabra.ends_with(t))
+}
 
 /// El diccionario de pronunciación de CMU, ya leído: palabra → fonemas ARPAbet.
 #[derive(Debug, Default)]
@@ -669,6 +915,7 @@ fn arpabet(f: &str) -> (&'static str, Option<char>) {
         ("AE", _) => "æ",
         ("AH", Some('0')) => "ə",
         ("AH", _) => "ʌ",
+        // «not» y «off» en su sitio: ver también `britanizar`.
         ("AO", _) => "ɔː",
         ("AW", _) => "aʊ",
         ("AY", _) => "aɪ",
@@ -720,12 +967,60 @@ fn arpabet(f: &str) -> (&'static str, Option<char>) {
 
 fn de_arpabet(fonos: &[String]) -> String {
     let mut s = String::new();
-    for x in fonos {
+    // El acento de la vocal anterior: uno secundario pegado al principal no se oye
+    // («nˈoʊbɑːdi», no «nˈoʊbˌɑːdi»).
+    let mut anterior = None;
+    for (i, x) in fonos.iter().enumerate() {
         let (ipa, marca) = arpabet(x);
+        let final_de_palabra = i + 1 == fonos.len();
+        let vocal = x.ends_with(['0', '1', '2']);
+        let marca = marca.filter(|m| !(*m == 'ˌ' && anterior == Some('ˈ')));
+        // «happy», «nobody»: la «i» final sin acento es breve.
+        if x == "IY2" && final_de_palabra {
+            s.push('i');
+            continue;
+        }
+        let sigue = fonos.get(i + 1).map(String::as_str);
+        let sigue_vocal = sigue.is_some_and(|y| y.ends_with(['0', '1', '2']));
+        // Las breves de principio y de las terminaciones («about», «-ity», «-ed», «-es»).
+        let breve = match (x.as_str(), sigue) {
+            ("AH0", _) if i == 0 => Some("ɐ"),
+            ("AH0", Some("T")) if fonos.get(i + 2).is_some_and(|y| y == "IY0") => Some("ᵻ"),
+            ("IH0", Some("D" | "Z")) if i + 2 == fonos.len() => Some("ᵻ"),
+            ("IH0", Some(y)) if i == 0 && y != "N" && y != "M" => Some("ᵻ"),
+            ("IH0", Some(_)) if i == 1 && fonos[0] == "R" => Some("ᵻ"),
+            _ => None,
+        };
+        if let Some(b) = breve {
+            anterior = None;
+            s.push_str(b);
+            continue;
+        }
+        // «little», «better», «city»: entre vocales, si la siguiente no lleva acento, la
+        // «t» del inglés de EE. UU. es un toque.
+        if x == "T"
+            && i > 0
+            && (fonos[i - 1].ends_with(['0', '1', '2']) || fonos[i - 1] == "R")
+            && fonos.get(i + 1).is_some_and(|y| y.ends_with('0'))
+        {
+            s.push('ɾ');
+            continue;
+        }
         if let Some(m) = marca {
             s.push(m);
         }
+        if vocal {
+            anterior = marca;
+        }
         s.push_str(ipa);
+        // «strong», «off», «lost»: breve ante fricativa sorda o nasal velar.
+        if x.starts_with("AO") && matches!(sigue, Some("F" | "S" | "TH" | "NG")) {
+            s.pop();
+        }
+        // «ignorant», «during»: la «r» se oye entre las dos vocales.
+        if x.starts_with("ER") && sigue_vocal {
+            s.push('ɹ');
+        }
     }
     s
 }
@@ -810,16 +1105,7 @@ fn ingles_por_letras(palabra: &str) -> String {
     out
 }
 
-/// Palabras gramaticales que en la frase no llevan acento (como en eSpeak NG):
-/// acentuarlas todas daba un ritmo de robot, palabra a palabra.
-const ATONAS_EN: [&str; 46] = [
-    "a", "an", "the", "and", "or", "but", "of", "to", "in", "on", "at", "by", "for", "with",
-    "from", "is", "are", "was", "were", "be", "been", "am", "it", "its", "this", "that", "i",
-    "you", "he", "she", "we", "they", "me", "him", "her", "us", "them", "my", "your", "his", "our",
-    "their", "as", "if", "so", "what",
-];
-
-fn ingles(palabra: &str, dic: Option<&Diccionario>, britanico: bool) -> String {
+fn ingles(palabra: &str, dic: Option<&Diccionario>, dialecto: Dialecto) -> String {
     let limpia: String = palabra
         .chars()
         .map(|c| match c {
@@ -845,25 +1131,70 @@ fn ingles(palabra: &str, dic: Option<&Diccionario>, britanico: bool) -> String {
         Some(f) => de_arpabet(f),
         None => ingles_por_letras(&limpia),
     };
-    if ATONAS_EN.contains(&limpia.as_str()) {
-        f.retain(|c| c != 'ˈ' && c != 'ˌ');
-    }
-    if britanico {
-        f = britanizar(&f);
+    if dialecto == Dialecto::EnGenerico {
+        f = britanizar(&f, false);
+    } else if dialecto == Dialecto::EnReinoUnido {
+        f = britanizar(&f, true);
+        // «ask», «bath», «dance»: la «a» larga del sur de Inglaterra.
+        if matches!(limpia.as_str(), "pass" | "passed" | "passing")
+            || A_LARGA.iter().any(|r| limpia.contains(r))
+        {
+            f = f.replacen(['æ', 'ɒ'], "ɑː", 1);
+        }
     }
     f
 }
 
+/// Raíces con «ɑː» en el Reino Unido y «æ» en EE. UU.
+const A_LARGA: [&str; 28] = [
+    "ask", "bath", "path", "last", "past", "fast", "class", "glass", "grass", "laugh", "half",
+    "after", "can't", "dance", "chance", "france", "branch", "answer", "example", "plant",
+    "command", "demand", "advan", "master", "castle", "calm", "father", "rather",
+];
+
 /// Del inglés de EE. UU. del diccionario al británico de las voces de Reino
 /// Unido: «oʊ» es «əʊ», «ɚ» es «ə» y la «ɹ» que no va ante vocal no suena.
-fn britanizar(f: &str) -> String {
-    let f = f.replace("oʊ", "əʊ").replace('ɚ', "ə");
+///
+/// Con `recibida`, la pronunciación recibida de las voces británicas; sin ella, la escritura
+/// genérica: sin «ɐ» en «-er», sin «ɪ» en la «-y» y con «a» por «æ».
+pub(super) fn britanizar(f: &str, recibida: bool) -> String {
+    let mut f = f
+        .replace('ᵻ', if recibida { "ɪ" } else { "ᵻ" })
+        .replace("oʊ", "əʊ")
+        .replace('ɾ', "t")
+        .replace("ɑːɹ", "\u{1}")
+        .replace("ɑː", "ɒ")
+        .replace('\u{1}', "ɑːɹ");
+    // «square», «near», «cure»: el diptongo se queda con la «r» que no suena.
+    for (r, d) in [("ɛɹ", "eə"), ("ɪɹ", "iə"), ("ʊɹ", "ʊə")] {
+        if let Some(antes) = f.strip_suffix(r) {
+            f = format!("{antes}{d}");
+        }
+    }
+    // La «ɔ» breve de «off» y «strong» es la de «not».
+    let f = f
+        .replace("ɔː", "\u{1}")
+        .replace('ɔ', "ɒ")
+        .replace('\u{1}', "ɔː");
+    // La «er» y la «y» finales.
+    let mut f = f.replace("ɒɪ", "ɔɪ");
+    if recibida && f.ends_with('ɚ') {
+        f.truncate(f.len() - 'ɚ'.len_utf8());
+        f.push('ɐ');
+    }
+    let mut f = f.replace('ɚ', "ə");
+    if !recibida {
+        f = f.replace('æ', "a");
+    } else if f.ends_with('i') {
+        f.pop();
+        f.push('ɪ');
+    }
     let cs: Vec<char> = f.chars().collect();
     let mut out = String::new();
     for (k, c) in cs.iter().enumerate() {
         if *c == 'ɹ' {
             let sig = cs[k + 1..].iter().find(|x| !matches!(x, 'ˈ' | 'ˌ' | 'ː'));
-            if !sig.is_some_and(|x| "aeiouæɑɒɔəɛɜɪʊʌ".contains(*x)) {
+            if !sig.is_some_and(|x| "aeiouæɐɑɒɔəɛɜɪʊʌᵻ".contains(*x)) {
                 continue;
             }
         }
@@ -910,7 +1241,9 @@ mod pruebas {
         // «ɡ» de IPA, nunca la «g» ASCII que la voz no aprendió.
         assert_eq!(es("guitarra", Dialecto::EsEspana), "ɡitˈara");
         assert_eq!(es("lluvia", Dialecto::EsEspana), "ʎˈuβja");
-        assert_eq!(es("de", Dialecto::EsEspana), "de");
+        assert_eq!(es("corazón", Dialecto::EsEspana), "kˌoɾaθˈon");
+        assert_eq!(es("fácilmente", Dialecto::EsEspana), "fˈaθilmˈente");
+        assert_eq!(es("aumente", Dialecto::EsEspana), "aʊmˈɛnte");
         assert_eq!(es("noche", Dialecto::EsAmerica), "nˈotʃe");
     }
 
@@ -931,7 +1264,7 @@ mod pruebas {
             ("méxico", "mˈexiko"),
             ("examen", "eksˈamen"),
             ("pingüino", "piŋɡwˈino"),
-            ("tengo", "tˈeŋɡo"),
+            ("tengo", "tˈɛŋɡo"),
             ("muy", "mˈuj"),
         ] {
             assert_eq!(es(p, Dialecto::EsEspana), esperado, "{p}");
@@ -941,7 +1274,8 @@ mod pruebas {
     #[test]
     fn espanol_suaviza_y_asimila_entre_palabras() {
         let f = |t| fonemas(t, Dialecto::EsEspana, None);
-        assert_eq!(f("un gato"), "uŋ ɡˈato");
+        assert_eq!(f("un gato"), "ˈun ɡˈato");
+        assert_eq!(f("un beso"), "ˈum bˈeso");
         assert_eq!(f("mi gato"), "mi ɣˈato");
         assert_eq!(f("los días"), "los ðˈias");
         assert_eq!(f("el día"), "el dˈia");
@@ -962,7 +1296,7 @@ mod pruebas {
         assert_eq!(p("e"), "i");
         assert_eq!(p("meio"), "mˈejʊ");
         assert_eq!(p("brasil"), "brazˈiʊ");
-        assert_eq!(p("porta"), "pˈoɾətæ");
+        assert_eq!(p("porta"), "pˈɔɾətæ");
         assert_eq!(p("mesmo"), "mˈezmʊ");
         assert!(p("carro").contains('x'));
     }
@@ -978,14 +1312,22 @@ mod pruebas {
     fn ingles_usa_el_diccionario_y_si_no_las_reglas() {
         let d = Diccionario::leer("hello HH AH0 L OW1\nworld W ER1 L D\nhello(2) HH EH0 L OW1\n");
         assert_eq!(d.len(), 2);
-        assert_eq!(ingles("hello", Some(&d), false), "həlˈoʊ");
-        assert_eq!(ingles("hello", Some(&d), true), "həlˈəʊ");
-        assert_eq!(ingles("world", Some(&d), false), "wˈɜːld");
-        assert!(ingles("zorbix", Some(&d), false).contains('ˈ'));
-        // Las gramaticales van sin acento.
-        let d = Diccionario::leer("this DH IH1 S\nfor F AO1 R\n");
-        assert_eq!(ingles("this", Some(&d), false), "ðɪs");
-        assert_eq!(ingles("for", Some(&d), true), "fɔː");
+        assert_eq!(ingles("hello", Some(&d), Dialecto::EnEeuu), "həlˈoʊ");
+        assert_eq!(ingles("hello", Some(&d), Dialecto::EnReinoUnido), "həlˈəʊ");
+        assert_eq!(ingles("world", Some(&d), Dialecto::EnEeuu), "wˈɜːld");
+        assert!(ingles("zorbix", Some(&d), Dialecto::EnEeuu).contains('ˈ'));
+        // En la frase, las gramaticales van sin acento y con su forma débil.
+        let d = Diccionario::leer(
+            "to T UW1\ngo G OW1\nask AE1 S K\nfor F AO1 R\nnobody N OW1 B AA2 D IY2\nbetter B EH1 T ER0\n",
+        );
+        let en = |t, x| fonemas(t, x, Some(&d));
+        assert_eq!(en("to go for", Dialecto::EnEeuu), "tə ɡˈoʊ fɔːɹ");
+        assert_eq!(en("to ask for", Dialecto::EnReinoUnido), "tʊ ˈɑːsk fɔː");
+        assert_eq!(en("nobody", Dialecto::EnEeuu), "nˈoʊbɑːdi");
+        assert_eq!(en("nobody", Dialecto::EnGenerico), "nˈəʊbɒdi");
+        assert_eq!(en("ask better", Dialecto::EnGenerico), "ˈask bˈɛtə");
+        assert_eq!(en("better", Dialecto::EnEeuu), "bˈɛɾɚ");
+        assert_eq!(en("better", Dialecto::EnReinoUnido), "bˈɛtɐ");
     }
 
     #[test]

@@ -25,7 +25,7 @@ use crate::db::{self, BaseDeDatos};
 use crate::error::{NsError, NsResult};
 
 /// Sube cuando cambia cómo se leen los rasgos: lo guardado se vuelve a mirar.
-const VERSION: i64 = 3;
+const VERSION: i64 = 4;
 /// Días hasta volver a buscar a quien le falta una foto clara o el género: una hora,
 /// por si lo que falló fue la conexión.
 const DIAS_SIN_FOTO: f64 = 1.0 / 24.0;
@@ -345,25 +345,26 @@ fn discos_propios(db: &BaseDeDatos, clave: &str) -> NsResult<Vec<String>> {
     bd(v)
 }
 
+/// Lo guardado, si todavía vale y con qué versión se leyó.
 fn guardado(
     db: &BaseDeDatos,
     clave: &str,
     imagen: Option<i64>,
-) -> NsResult<Option<(AireArtista, bool)>> {
-    let datos: Option<(String, bool)> = bd(db
+) -> NsResult<Option<(AireArtista, bool, i64)>> {
+    let datos: Option<(String, bool, i64)> = bd(db
         .conexion()?
         .query_row(
-            "SELECT datos, julianday('now') - julianday(mirado_en) < ?4 FROM concierto_rostros
-              WHERE clave = ?1 AND version = ?2 AND imagen_id IS ?3",
-            params![clave, VERSION, imagen, DIAS_SIN_FOTO],
-            |f| Ok((f.get(0)?, f.get(1)?)),
+            "SELECT datos, julianday('now') - julianday(mirado_en) < ?3, version
+               FROM concierto_rostros WHERE clave = ?1 AND imagen_id IS ?2",
+            params![clave, imagen, DIAS_SIN_FOTO],
+            |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?)),
         )
         .optional())?;
-    Ok(datos.and_then(|(d, reciente)| {
+    Ok(datos.and_then(|(d, reciente, version)| {
         let a: AireArtista = serde_json::from_str(&d).ok()?;
         let completo = a.rostro.as_ref().is_some_and(|r| r.piel.is_some());
-        let vale = reciente || (completo && a.cuerpo.is_some());
-        Some((a, vale))
+        let vale = version == VERSION && (reciente || (completo && a.cuerpo.is_some()));
+        Some((a, vale, version))
     }))
 }
 
@@ -392,8 +393,8 @@ pub fn de(
     let imagen = imagen_propia(db, &clave)?;
     let id = imagen.as_ref().map(|i| i.0);
     let antes = match guardado(db, &clave, id)? {
-        Some((a, true)) => return Ok(a),
-        otro => otro.map(|(a, _)| a),
+        Some((a, true, _)) => return Ok(a),
+        otro => otro.map(|(a, _, version)| (a, version)),
     };
     let abrir = |ruta: String| std::fs::read(portadas.join(ruta)).ok();
     let propias = Propias {
@@ -405,10 +406,15 @@ pub fn de(
     };
     let mut a = averiguar(f, mb, nombre, clave_theaudiodb, &propias);
     // Sin conexión se averigua menos: lo que ya se sabía no se pierde.
-    if let Some(antes) = antes {
+    let mut version = VERSION;
+    if let Some((antes, de_antes)) = antes {
         a.cuerpo = a.cuerpo.or(antes.cuerpo);
         let con_piel = |r: &Option<Rostro>| r.as_ref().is_some_and(|r| r.piel.is_some());
         if !con_piel(&a.rostro) && (con_piel(&antes.rostro) || a.rostro.is_none()) {
+            // Se leyó como se leía antes: queda por volver a mirar.
+            if antes.rostro.is_some() {
+                version = de_antes;
+            }
             a.rostro = antes.rostro;
         }
     }
@@ -420,7 +426,7 @@ pub fn de(
          ON CONFLICT (clave) DO UPDATE SET imagen_id = excluded.imagen_id,
              datos = excluded.datos, version = excluded.version,
              mirado_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')",
-        params![clave, id, datos, VERSION],
+        params![clave, id, datos, version],
     ))?;
     bd(tx.commit())?;
     Ok(a)
@@ -499,6 +505,37 @@ mod tests {
             .unwrap();
         // Ahora los servicios no contestan nada.
         assert_eq!(pedir(&nada).cuerpo, Some(1.0));
+    }
+
+    #[test]
+    fn lo_leido_por_una_version_anterior_se_vuelve_a_mirar_sin_perderlo() {
+        let db = BaseDeDatos::en_memoria().unwrap();
+        let antes = AireArtista {
+            rostro: Some(Rostro {
+                piel: Some("#c08060".into()),
+                ..Rostro::default()
+            }),
+            cuerpo: Some(1.0),
+        };
+        db.conexion()
+            .unwrap()
+            .execute(
+                "INSERT INTO concierto_rostros (clave, datos, version) VALUES (?1, ?2, ?3)",
+                params![
+                    construir_slug("Ana Luz"),
+                    serde_json::to_string(&antes).unwrap(),
+                    VERSION - 1
+                ],
+            )
+            .unwrap();
+        // Los servicios no contestan: se sigue con lo de antes, y otra vez se intenta.
+        let nada = Fija::con(json!({}));
+        for _ in 0..2 {
+            let veces = nada.veces.load(Ordering::Relaxed);
+            let a = de(&db, Path::new("/no"), &nada, &nada, "Ana Luz", None).unwrap();
+            assert_eq!(a, antes);
+            assert!(nada.veces.load(Ordering::Relaxed) > veces);
+        }
     }
 
     #[test]

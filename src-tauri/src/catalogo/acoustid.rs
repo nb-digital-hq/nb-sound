@@ -53,11 +53,15 @@ struct SalidaFpcalc {
 /// - [`NsError::ComponentUnavailable`] si `fpcalc` no se puede lanzar.
 /// - [`NsError::AudioCorrupted`] si no saca huella del archivo.
 pub fn calcular(fpcalc: &Path, archivo: &Path) -> NsResult<Huella> {
-    let salida = Command::new(fpcalc)
-        .arg("-json")
-        .arg(archivo)
-        .output()
-        .map_err(|_| NsError::ComponentUnavailable)?;
+    let mut orden = Command::new(fpcalc);
+    orden.arg("-json").arg(archivo);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // CREATE_NO_WINDOW: sin esto se abre una consola por cada canción.
+        orden.creation_flags(0x0800_0000);
+    }
+    let salida = orden.output().map_err(|_| NsError::ComponentUnavailable)?;
     if !salida.status.success() {
         return Err(NsError::AudioCorrupted);
     }

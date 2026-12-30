@@ -40,14 +40,16 @@
     }
   }
 
-  const caminos: {
+  interface Camino {
     icono: NombreDeIcono;
     titulo: string;
     texto: string;
     boton: string;
     accion: () => Promise<unknown>;
     principal?: boolean;
-  }[] = [
+  }
+
+  const caminos = $derived<Camino[]>([
     {
       icono: 'carpeta',
       titulo: t.carpetaTitulo,
@@ -78,7 +80,7 @@
         await reiniciar();
       }
     }
-  ];
+  ]);
 </script>
 
 <section class="bienvenida">
@@ -99,7 +101,7 @@
   </label>
 
   <ul class="caminos">
-    {#each caminos as c (c.titulo)}
+    {#each caminos as c (c.icono)}
       <li class:principal={c.principal}>
         <span class="icono"><Icon nombre={c.icono} tamano={26} /></span>
         <strong>{c.titulo}</strong>

@@ -284,9 +284,9 @@ pub fn playlist_de_sesion(
                 return Err(NsError::NameTaken);
             }
             bd(tx.execute(
-                "INSERT INTO playlists (nombre, descripcion, tipo, subtipo, origen, dj_sesion_id)
-                 VALUES (?1, ?2, 'manual', 'dj_privado', 'usuario', ?3)",
-                params![nombre, descripcion, sesion],
+                "INSERT INTO playlists (nombre, descripcion, tipo, subtipo, origen, dj_sesion_id, id)
+                 VALUES (?1, ?2, 'manual', 'dj_privado', 'usuario', ?3, ?4)",
+                params![nombre, descripcion, sesion, db::numero_nuevo(&tx, db::Entidad::Playlist)?],
             ))?;
             tx.last_insert_rowid()
         }

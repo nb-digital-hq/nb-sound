@@ -61,6 +61,7 @@ en la superficie pública.
 | `carpeta:avance`                               | El avance de llevar la música a otra carpeta                                                                             |
 | `karaoke:cambio`                               | La cola de preparación del karaoke cambió                                                                                |
 | `letras:cambio`                                | La cola de preparación de letras cambió o una letra quedó lista ([ADR-020](../adr/020-lyrics-intelligence-safe-mode.md)) |
+| `actualizacion:avance`                         | Cuánto lleva descargado la actualización, de 0 a 100, al cambiar de unidad                                               |
 | `agregados:cambio`                             | El estado o el progreso de un agregado                                                                                   |
 | `quien-canta:cambio`                           | La canción que avanza en la cola de «¿Quién canta?» y si ya acabó ([ADR-028](../adr/028-credits-and-voices.md))          |
 | `traduccion:cambio`                            | La canción que avanza en la cola de traducción, o 0 si cambió el traductor o el idioma                                   |

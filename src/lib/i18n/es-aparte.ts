@@ -565,7 +565,8 @@ export const esAparte = {
     alDia: 'Tienes la versión más reciente.',
     disponible: (v: string) => `NB Sound ${v} está disponible.`,
     instalar: 'Instalar y reiniciar',
-    instalando: 'Descargando e instalando. NB Sound se reiniciará solo.',
+    instalando: 'Instalando. NB Sound se cerrará y se abrirá solo; puede tardar unos minutos.',
+    descargando: (n: number) => `Descargando: ${n} %. NB Sound se reiniciará solo.`,
     sinConexion:
       'Activa los servicios en línea en «Privacidad y servicios en línea» para buscar actualizaciones.',
     noDisponible:

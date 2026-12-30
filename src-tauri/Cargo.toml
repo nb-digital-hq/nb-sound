@@ -1,6 +1,6 @@
 [package]
 name = "nb-sound"
-version = "1.1.0"
+version = "1.1.1"
 description = "Aplicación de escritorio para la música local"
 authors = ["The NB Sound Authors"]
 license = "Apache-2.0"
@@ -142,7 +142,7 @@ libc = "0.2.191"
 # prioridad del procesador y la del disco (ADR-002).
 # Ya llegaba por Tauri en esta versión; aquí solo se pide su API de hilos.
 [target.'cfg(target_os = "windows")'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_System_Threading", "Win32_Storage_FileSystem"] }
+windows-sys = { version = "0.61.2", features = ["Win32_System_Threading", "Win32_System_SystemInformation", "Win32_Storage_FileSystem"] }
 
 [target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]
 souvlaki = "0.9.3"

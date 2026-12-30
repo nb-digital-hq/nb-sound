@@ -35,6 +35,7 @@
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative, resolve } from 'node:path';
+import ts from 'typescript';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const FUENTE = join(ROOT, 'src');
@@ -266,6 +267,60 @@ for (const archivo of recorrer(FUENTE)) {
       encontrado.index ?? 0,
       `${encontrado[0]}: se importa el punto de entrada del grupo, nunca un archivo de idioma`
     );
+  }
+}
+
+/*
+ * Un texto leído al crearse el componente y guardado en una lista o un objeto se queda como
+ * estaba: si el diccionario de una pantalla diferida aún no ha llegado, en español. Así salía
+ * la bienvenida de la 1.1.0, media en inglés y media en español. Un grupo entero
+ * (`const t = textosDj`) sí sigue al idioma, y lo demás va en `$derived`.
+ */
+function textosFijados(codigo) {
+  const fuente = ts.createSourceFile('x.ts', codigo, ts.ScriptTarget.Latest, true);
+  const grupos = new Set();
+  const hallados = [];
+  const esAcceso = (n) => ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n);
+  const esTexto = (n) => {
+    let base = n;
+    while (esAcceso(base)) base = base.expression;
+    return ts.isIdentifier(base) && (/^textos([A-Z]\w*)?$/.test(base.text) || grupos.has(base.text));
+  };
+  const buscar = (n) => {
+    if (ts.isFunctionLike(n)) return;
+    // Las claves de un grupo son las mismas en todos los idiomas.
+    if (ts.isCallExpression(n) && /^(\$derived|\$effect|Object\.keys$)/.test(n.expression.getText()))
+      return;
+    if (esAcceso(n) && esTexto(n)) {
+      hallados.push([n.getStart(), n.getText()]);
+      return;
+    }
+    ts.forEachChild(n, buscar);
+  };
+  for (const s of fuente.statements) {
+    if (!ts.isVariableStatement(s)) continue;
+    for (const { name, initializer: valor } of s.declarationList.declarations) {
+      if (!valor) continue;
+      if ((esAcceso(valor) || ts.isIdentifier(valor)) && esTexto(valor)) grupos.add(name.getText());
+      else buscar(valor);
+    }
+  }
+  return hallados;
+}
+
+for (const archivo of recorrer(FUENTE)) {
+  if (!/\.(svelte|ts)$/.test(archivo) || /\.test\.|\/i18n\/|\/bindings\//.test(archivo)) continue;
+  const original = readFileSync(archivo, 'utf8');
+  const bloques = archivo.endsWith('.ts')
+    ? [[0, original]]
+    : [...original.matchAll(/(<script[^>]*>)([\s\S]*?)<\/script>/g)].map((m) => [
+        m.index + m[1].length,
+        m[2]
+      ]);
+  for (const [desde, codigo] of bloques) {
+    for (const [donde, texto] of textosFijados(codigo)) {
+      informar(archivo, original, desde + donde, `${texto}: se fija al crearse y no sigue al idioma. Va en $derived`);
+    }
   }
 }
 
