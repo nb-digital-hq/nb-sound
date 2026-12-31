@@ -303,6 +303,8 @@
 
   .lateral {
     grid-area: lateral;
+    /* La barra se mide a sí misma: con poca altura aprieta los destinos. */
+    container: lateral / size;
     min-height: 0;
   }
 

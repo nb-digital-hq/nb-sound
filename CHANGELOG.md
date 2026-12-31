@@ -3,6 +3,13 @@
 All notable changes to NB Sound are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.1.2] - 2026-12-31
+
+### Fixed
+
+- Every destination in the sidebar stays in view in a short window or with a larger interface: “To review” and
+  “Settings” were cut off and needed scrolling.
+
 ## [1.1.1] - 2026-12-30
 
 ### Changed

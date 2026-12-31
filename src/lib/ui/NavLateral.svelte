@@ -123,31 +123,25 @@
   .lateral {
     display: flex;
     flex-direction: column;
-    gap: var(--ns-espacio-4);
+    /* Todo a la vista en cualquier ventana: lo que se aprieta sale de la altura de la
+       propia barra, así que vale también con la interfaz ampliada. */
+    gap: clamp(var(--ns-espacio-1), 1.6cqh, var(--ns-espacio-4));
     height: 100%;
-    padding: var(--ns-espacio-4) var(--ns-espacio-3) 0;
+    padding: clamp(var(--ns-espacio-2), 1.6cqh, var(--ns-espacio-4)) var(--ns-espacio-3) 0;
     background: var(--m3c-surface);
     overflow-y: auto;
-  }
-
-  /* A la altura por defecto (800 px) el menú completo desbordaba por pocos píxeles y
-     mostraba una barra de desplazamiento sin nada que desplazar. */
-  @media (max-height: 880px) {
-    .lateral {
-      gap: var(--ns-espacio-3);
-    }
   }
 
   .marca {
     display: grid;
     place-items: center;
-    padding-bottom: var(--ns-espacio-2);
+    padding-bottom: clamp(0rem, 0.8cqh, var(--ns-espacio-2));
 
-    --logo-tamano: 4.5rem;
+    --logo-tamano: clamp(2.25rem, 8cqh, 4.5rem);
   }
 
   .rotulo {
-    margin: 0 0 var(--ns-espacio-2);
+    margin: 0 0 clamp(0rem, 0.5cqh, var(--ns-espacio-2));
     padding: 0 var(--ns-espacio-4);
     color: var(--m3c-on-surface-variant);
     font-size: var(--ns-texto-xs);
@@ -159,7 +153,7 @@
   ul {
     display: flex;
     flex-direction: column;
-    gap: var(--ns-espacio-1);
+    gap: clamp(0rem, 0.4cqh, var(--ns-espacio-1));
     margin: 0;
     padding: 0;
     list-style: none;
@@ -184,7 +178,7 @@
     align-items: center;
     gap: var(--ns-espacio-3);
     width: 100%;
-    min-height: 2.75rem;
+    min-height: clamp(1.75rem, 4.4cqh, 2.75rem);
     padding: 0 var(--ns-espacio-4);
     border: none;
     border-radius: var(--ns-radio-pleno);
@@ -311,7 +305,7 @@
       position: relative;
       justify-content: center;
       width: 2.75rem;
-      min-height: 2.75rem;
+      min-height: clamp(1.75rem, 4.4cqh, 2.75rem);
       padding: 0;
       border-radius: var(--ns-radio-pleno);
       margin: 0 auto;
@@ -332,6 +326,17 @@
       min-width: 1.125rem;
       line-height: 1.125rem;
       padding: 0 var(--ns-espacio-1);
+    }
+  }
+
+  /* Muy baja: los rótulos ceden su sitio, pero siguen para los lectores de pantalla. */
+  @container lateral (max-height: 40rem) {
+    .rotulo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
   }
 </style>

@@ -1,6 +1,6 @@
 [package]
 name = "nb-sound"
-version = "1.1.1"
+version = "1.1.2"
 description = "Aplicación de escritorio para la música local"
 authors = ["The NB Sound Authors"]
 license = "Apache-2.0"
