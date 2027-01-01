@@ -101,7 +101,7 @@ USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEOR
 STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF
 ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-## Rust components (786)
+## Rust components (785)
 
 | Component | Version | License | Source |
 |---|---|---|---|
@@ -861,12 +861,12 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 | `yasna` | 0.6.0 | MIT OR Apache-2.0 | https://github.com/qnighy/yasna.rs |
 | `yoke` | 0.8.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | `yoke-derive` | 0.8.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
-| `zbus` | 5.19.2 | MIT | https://github.com/z-galaxy/zbus/ |
-| `zbus` | 6.10.0 | MIT | https://github.com/z-galaxy/zbus/ |
-| `zbus_macros` | 5.19.2 | MIT | https://github.com/z-galaxy/zbus/ |
-| `zbus_macros` | 6.10.0 | MIT | https://github.com/z-galaxy/zbus/ |
+| `zbus` | 5.19.3 | MIT | https://github.com/z-galaxy/zbus/ |
+| `zbus` | 6.12.0 | MIT | https://github.com/z-galaxy/zbus/ |
+| `zbus_macros` | 5.19.3 | MIT | https://github.com/z-galaxy/zbus/ |
+| `zbus_macros` | 6.12.0 | MIT | https://github.com/z-galaxy/zbus/ |
 | `zbus_names` | 4.3.5 | MIT | https://github.com/z-galaxy/zbus/ |
-| `zbus_utils` | 6.2.2 | MIT | https://github.com/z-galaxy/zbus/ |
+| `zbus_utils` | 6.3.0 | MIT | https://github.com/z-galaxy/zbus/ |
 | `zbus-secret-service-keyring-store` | 1.0.1 | MIT OR Apache-2.0 | https://github.com/open-source-cooperative/zbus-secret-service-keyring-store.git |
 | `zcheapstr` | 1.4.0 | MIT | https://github.com/z-galaxy/zcheapstr/ |
 | `zerocopy` | 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT | https://github.com/google/zerocopy |
@@ -881,10 +881,9 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 | `zip` | 9.1.3 | MIT | https://github.com/zip-rs/zip2 |
 | `zlib-rs` | 0.6.8 | Zlib | https://github.com/trifectatechfoundation/zlib-rs |
 | `zmij` | 1.0.23 | MIT | https://github.com/dtolnay/zmij |
-| `zocket` | 0.2.2 | MIT | https://github.com/z-galaxy/zocket |
 | `zocket` | 0.3.0 | MIT | https://github.com/z-galaxy/zocket |
 | `zopfli` | 0.8.4 | Apache-2.0 | https://github.com/zopfli-rs/zopfli |
-| `zoter` | 0.3.0 | MIT | https://github.com/z-galaxy/zoter |
+| `zoter` | 0.3.1 | MIT | https://github.com/z-galaxy/zoter |
 | `zruntime` | 0.3.1 | MIT | https://github.com/z-galaxy/zruntime |
 | `zune-core` | 0.5.3 | MIT OR Apache-2.0 OR Zlib | https://github.com/etemesi254/zune-image |
 | `zune-jpeg` | 0.5.15 | MIT OR Apache-2.0 OR Zlib | https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg |

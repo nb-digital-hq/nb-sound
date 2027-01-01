@@ -25,9 +25,13 @@ const MAX_LANZAMIENTOS: usize = 15;
 pub const MAX_CANDIDATOS: usize = 8;
 const MIN_RESULTADOS_POR_ESTRATEGIA: usize = 3;
 const CANDIDATOS_SUFICIENTES: usize = 3;
+/// Segundos de margen entre el archivo y la grabación de estudio.
+const MARGEN_ESTUDIO: f64 = 7.0;
 /// MusicBrainz pide como mucho una petición por segundo; se deja 1,1 s.
 const ENTRE_PETICIONES: Duration = Duration::from_millis(1100);
 const REINTENTOS: u32 = 3;
+/// Saturado, cada intento cuesta solo un turno.
+const REINTENTOS_SATURADO: u32 = 10;
 const ESPERA_INICIAL: Duration = Duration::from_secs(2);
 
 const SECUNDARIOS_PENALIZADOS: [&str; 7] = [
@@ -104,6 +108,24 @@ pub struct Candidato {
     pub penalizaciones: Vec<String>,
 }
 
+/// Los tipos de disco que dicen que la toma no es la de estudio.
+pub const OTRA_TOMA: [&str; 4] = ["Live", "Remix", "DJ-mix", "Demo"];
+
+impl Candidato {
+    /// Si la toma es otra que la de estudio: un directo, una remezcla o una maqueta.
+    pub fn otra_toma(&self) -> bool {
+        OTRA_TOMA.contains(&self.tipo.as_str())
+            || self
+                .secundarios
+                .iter()
+                .any(|s| OTRA_TOMA.contains(&s.as_str()))
+    }
+
+    fn de_estudio(&self) -> bool {
+        self.oficial && !self.otra_toma()
+    }
+}
+
 /// Lo que se busca: lo que dio la normalización.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Busqueda {
@@ -142,6 +164,17 @@ fn secundarios(g: &Value) -> Vec<String> {
         .collect()
 }
 
+/// Si el disco es de varios artistas: un recopilatorio, lo diga o no su tipo.
+fn de_varios(l: &Value) -> bool {
+    /// El «Various Artists» de MusicBrainz.
+    const VARIOS: &str = "89ad4ac3-39f7-470e-963a-56509c546377";
+    l.get("artist-credit")
+        .and_then(Value::as_array)
+        .and_then(|c| c.first())
+        .and_then(|c| c.get("artist"))
+        .is_some_and(|a| s(a, "id") == VARIOS)
+}
+
 fn fecha(l: &Value) -> String {
     let f = s(l, "date");
     if f.is_empty() {
@@ -174,6 +207,9 @@ fn calidad(l: &Value) -> i64 {
             .iter()
             .filter(|t| SECUNDARIOS_PENALIZADOS.contains(&t.as_str()))
             .count() as i64;
+    if de_varios(l) {
+        p -= 200;
+    }
     if let Some(anio) = fecha(l).get(..4).and_then(|a| a.parse::<i64>().ok()) {
         p += (2030 - anio).max(0);
     }
@@ -286,7 +322,7 @@ pub fn candidato_de(g: &Value) -> Option<Candidato> {
         total,
         mbid_grupo: s(gr, "id"),
         tipo,
-        recopilatorio: sec.iter().any(|t| t == "Compilation"),
+        recopilatorio: sec.iter().any(|t| t == "Compilation") || de_varios(l),
         penalizaciones: sec
             .iter()
             .filter(|t| SECUNDARIOS_PENALIZADOS.contains(&t.as_str()))
@@ -358,35 +394,82 @@ impl<'a> EnLaRed<'a> {
     }
 }
 
+/// Cuánto esperar antes de repetir, o `None` si ya no compensa. Saturado, MusicBrainz
+/// contesta 503 o 429 con `Retry-After: 1`: basta el siguiente turno, y se insiste más.
+/// Un corte de red se espera cada vez el doble.
+fn espera_de_reintento(saturado: bool, intento: u32) -> Option<Duration> {
+    if saturado {
+        (intento < REINTENTOS_SATURADO).then_some(Duration::ZERO)
+    } else {
+        (intento < REINTENTOS).then(|| ESPERA_INICIAL * 2u32.pow(intento))
+    }
+}
+
+/// Lo que MusicBrainz ya contestó hace poco: las canciones de un mismo disco preguntan
+/// por lo mismo, y cada petición cuesta más de un segundo.
+type Recordadas = HashMap<String, (Instant, Option<Value>)>;
+static RECORDADAS: Mutex<Option<Recordadas>> = Mutex::new(None);
+const MAX_RECORDADAS: usize = 300;
+const VIGENCIA: Duration = Duration::from_secs(1800);
+
+fn recordada(ruta: &str) -> Option<Option<Value>> {
+    let r = RECORDADAS.lock().ok()?;
+    let (cuando, v) = r.as_ref()?.get(ruta)?;
+    (cuando.elapsed() < VIGENCIA).then(|| v.clone())
+}
+
+fn recordar(ruta: &str, v: &Option<Value>) {
+    let Ok(mut r) = RECORDADAS.lock() else { return };
+    let r = r.get_or_insert_with(HashMap::new);
+    if r.len() >= MAX_RECORDADAS {
+        r.retain(|_, (cuando, _)| cuando.elapsed() < VIGENCIA);
+        if r.len() >= MAX_RECORDADAS {
+            r.clear();
+        }
+    }
+    r.insert(ruta.to_owned(), (Instant::now(), v.clone()));
+}
+
 impl Fuente for EnLaRed<'_> {
     fn pedir(&self, ruta_y_consulta: &str) -> NsResult<Option<Value>> {
+        if let Some(v) = recordada(ruta_y_consulta) {
+            return Ok(v);
+        }
+        let v = self.preguntar(ruta_y_consulta)?;
+        recordar(ruta_y_consulta, &v);
+        Ok(v)
+    }
+}
+
+impl EnLaRed<'_> {
+    fn preguntar(&self, ruta_y_consulta: &str) -> NsResult<Option<Value>> {
         let url = format!("https://musicbrainz.org/ws/2/{ruta_y_consulta}");
-        let mut espera = ESPERA_INICIAL;
-        for intento in 0..=REINTENTOS {
+        let (mut saturadas, mut cortes) = (0, 0);
+        loop {
             Self::esperar_turno();
             let r = self.red.obtener_con_estado(
                 Servicio::MusicBrainz,
                 &url,
                 &[("Accept", "application/json")],
             );
-            // `_clasificar_error_mb`: 404 no existe; 429, 5xx y la red se reintentan.
-            let reintentar = match r {
+            // `_clasificar_error_mb`: 404 no existe; 429, 5xx y la red se reintentan. Un 400
+            // es una pregunta que no entiende: no hay respuesta, pero las demás valen.
+            let (saturado, intento) = match r {
                 Ok((200..=299, cuerpo)) => {
                     return serde_json::from_slice(&cuerpo)
                         .map(Some)
                         .map_err(|_| NsError::NetworkFailure)
                 }
-                Ok((404, _)) => return Ok(None),
-                Ok((429 | 500..=599, _)) | Err(NsError::NetworkFailure) => true,
+                Ok((400 | 404, _)) => return Ok(None),
+                Ok((429 | 503, _)) => (true, &mut saturadas),
+                Ok((500..=599, _)) | Err(NsError::NetworkFailure) => (false, &mut cortes),
                 Ok(_) => return Err(NsError::NetworkFailure),
                 Err(e) => return Err(e),
             };
-            if reintentar && intento < REINTENTOS {
-                std::thread::sleep(espera);
-                espera *= 2;
-            }
+            let espera = espera_de_reintento(saturado, *intento).ok_or(NsError::NetworkFailure)?;
+            *intento += 1;
+            std::thread::sleep(espera);
         }
-        Err(NsError::NetworkFailure)
     }
 }
 
@@ -417,24 +500,13 @@ impl<F: Fuente> Cliente<F> {
     }
 
     fn por_isrc(&self, isrc: &str) -> NsResult<Vec<Candidato>> {
-        let Some(v) = self.pedir(&format!(
-            "isrc/{}?fmt=json&inc=artists+releases+isrcs+release-groups+media",
-            codificar(isrc)
-        ))?
-        else {
-            return Ok(Vec::new());
-        };
-        Ok(v.get("recordings")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .take(LIMITE_BUSQUEDA)
-            .filter_map(candidato_de)
-            .map(|mut c| {
-                c.isrc = Some(isrc.to_owned());
-                c
-            })
-            .collect())
+        // Por la búsqueda y no por `isrc/…`: esa dirección no da el tipo de disco, y
+        // pedírselo la hacía fallar siempre.
+        let mut v = self.buscar(&format!("isrc:\"{}\"", escapar_lucene(isrc)))?;
+        for c in &mut v {
+            c.isrc = Some(isrc.to_owned());
+        }
+        Ok(v)
     }
 
     fn por_grabacion(&self, id: &str) -> NsResult<Vec<Candidato>> {
@@ -472,9 +544,31 @@ impl<F: Fuente> Cliente<F> {
         if partes.is_empty() {
             return Ok(Vec::new());
         }
+        self.buscar(&partes.join(" AND "))
+    }
+
+    /// La de estudio con esa duración, cuando lo encontrado son solo conciertos: de una
+    /// canción famosa hay cientos de grabaciones en vivo y tapan a la original.
+    fn buscar_de_estudio(
+        &self,
+        artista: &str,
+        titulo: &str,
+        duracion_seg: f64,
+    ) -> NsResult<Vec<Candidato>> {
+        let ms = |s: f64| (s.max(0.0) * 1000.0) as u64;
+        self.buscar(&format!(
+            "artist:\"{}\" AND recording:\"{}\" AND dur:[{} TO {}] AND status:official AND NOT secondarytype:live",
+            escapar_lucene(artista),
+            escapar_lucene(titulo),
+            ms(duracion_seg - MARGEN_ESTUDIO),
+            ms(duracion_seg + MARGEN_ESTUDIO),
+        ))
+    }
+
+    fn buscar(&self, consulta: &str) -> NsResult<Vec<Candidato>> {
         let Some(v) = self.pedir(&format!(
             "recording?fmt=json&limit={LIMITE_BUSQUEDA}&query={}",
-            codificar(&partes.join(" AND "))
+            codificar(consulta)
         ))?
         else {
             return Ok(Vec::new());
@@ -493,13 +587,32 @@ impl<F: Fuente> Cliente<F> {
     ///
     /// # Errors
     ///
-    /// Los de la red; un fallo en una estrategia corta la búsqueda, porque las
-    /// siguientes fallarían igual.
+    /// Los de la red, si no dejó reunir nada: un fallo corta la búsqueda, porque las
+    /// estrategias siguientes fallarían igual, pero lo ya encontrado vale.
     pub fn candidatos(&self, b: &Busqueda, de_acoustid: &[String]) -> NsResult<Vec<Candidato>> {
-        if b.artista.is_empty() && b.titulo.is_empty() && b.isrc.is_none() {
-            return Ok(Vec::new());
+        let mut pool = Vec::new();
+        let r = self.reunir(b, de_acoustid, &mut pool);
+        if pool.is_empty() {
+            r?;
         }
-        let mut pool: Vec<Candidato> = Vec::new();
+        // Las puntuaciones las pone después el emparejador; aquí todas valen 0. Si no se
+        // pidió un directo, los directos van al final: no quitan sitio a la de estudio.
+        if detectar_tipo_variante(&b.titulo).is_none() {
+            pool.sort_by_key(|c| !c.de_estudio());
+        }
+        pool.truncate(MAX_CANDIDATOS);
+        Ok(pool)
+    }
+
+    fn reunir(
+        &self,
+        b: &Busqueda,
+        de_acoustid: &[String],
+        pool: &mut Vec<Candidato>,
+    ) -> NsResult<()> {
+        if b.artista.is_empty() && b.titulo.is_empty() && b.isrc.is_none() {
+            return Ok(());
+        }
         let unir = |pool: &mut Vec<Candidato>, nuevos: Vec<Candidato>, acoustid: bool| {
             for mut c in nuevos {
                 if c.mbid_grabacion.is_empty() {
@@ -520,16 +633,15 @@ impl<F: Fuente> Cliente<F> {
             }
         };
         if let Some(isrc) = &b.isrc {
-            unir(&mut pool, self.por_isrc(isrc)?, false);
+            unir(pool, self.por_isrc(isrc)?, false);
         }
         if !de_acoustid.is_empty() && pool.len() < CANDIDATOS_SUFICIENTES {
             for id in de_acoustid.iter().take(3) {
-                unir(&mut pool, self.por_grabacion(id)?, true);
+                unir(pool, self.por_grabacion(id)?, true);
             }
         }
         if pool.len() >= CANDIDATOS_SUFICIENTES {
-            pool.truncate(MAX_CANDIDATOS);
-            return Ok(pool);
+            return Ok(());
         }
         let mut hechas = HashSet::new();
         let (artista, titulo) = (b.artista.as_str(), b.titulo.as_str());
@@ -554,17 +666,36 @@ impl<F: Fuente> Cliente<F> {
 
         if !artista.is_empty() && !titulo.is_empty() {
             unir(
-                &mut pool,
+                pool,
                 self.buscar_texto(artista, titulo, &mut hechas)?,
                 false,
             );
+        }
+        if let (None, Some(d), false, false) = (
+            variante,
+            b.duracion_seg,
+            artista.is_empty(),
+            titulo_limpio.is_empty(),
+        ) {
+            let la_de_estudio = pool.iter().any(|c| {
+                c.de_estudio()
+                    && c.duracion_seg
+                        .is_some_and(|x| (x - d).abs() <= MARGEN_ESTUDIO)
+            });
+            if !pool.is_empty() && !la_de_estudio {
+                unir(
+                    pool,
+                    self.buscar_de_estudio(artista, &titulo_limpio, d)?,
+                    false,
+                );
+            }
         }
         if !titulo_limpio.is_empty()
             && titulo_limpio != titulo
             && pool.len() < MIN_RESULTADOS_POR_ESTRATEGIA
         {
             unir(
-                &mut pool,
+                pool,
                 self.buscar_texto(artista, &titulo_limpio, &mut hechas)?,
                 false,
             );
@@ -574,7 +705,7 @@ impl<F: Fuente> Cliente<F> {
             && pool.len() < MIN_RESULTADOS_POR_ESTRATEGIA
         {
             unir(
-                &mut pool,
+                pool,
                 self.buscar_texto(&artista_sin_feat, limpio_o_titulo, &mut hechas)?,
                 false,
             );
@@ -589,19 +720,16 @@ impl<F: Fuente> Cliente<F> {
             } else {
                 &artista_sin_feat
             };
-            unir(&mut pool, self.buscar_texto(a, &base, &mut hechas)?, false);
+            unir(pool, self.buscar_texto(a, &base, &mut hechas)?, false);
         }
         if !titulo.is_empty() && pool.is_empty() {
             unir(
-                &mut pool,
+                pool,
                 self.buscar_texto("", limpio_o_titulo, &mut hechas)?,
                 false,
             );
         }
-        // Las puntuaciones las pone después el emparejador; aquí todas valen 0 y el
-        // orden es el de llegada antes de puntuar.
-        pool.truncate(MAX_CANDIDATOS);
-        Ok(pool)
+        Ok(())
     }
 
     /// El lanzamiento entero, con sus pistas (`obtener_detalle_release`).
@@ -632,6 +760,30 @@ mod tests {
             "artist-credit": [{"name": "Maná", "artist": {"name": "Maná"}}],
             "releases": lanzamientos
         })
+    }
+
+    #[test]
+    fn un_disco_de_varios_artistas_es_un_recopilatorio() {
+        let varios = json!({"id": "v", "title": "Hits of the 00s", "status": "Official",
+            "artist-credit": [{"name": "Various Artists",
+                "artist": {"id": "89ad4ac3-39f7-470e-963a-56509c546377"}}],
+            "release-group": {"primary-type": "Album"}});
+        let suyo = json!({"id": "s", "title": "Parachutes", "status": "Official",
+            "date": "2000", "release-group": {"primary-type": "Album"}});
+        let c = candidato_de(&grabacion("r", json!([varios.clone()]))).unwrap();
+        assert!(c.recopilatorio);
+        let c = candidato_de(&grabacion("r", json!([varios, suyo]))).unwrap();
+        assert_eq!((c.album.as_str(), c.recopilatorio), ("Parachutes", false));
+    }
+
+    #[test]
+    fn saturado_se_insiste_cada_turno_y_sin_red_se_espera_mas() {
+        assert_eq!(espera_de_reintento(true, 0), Some(Duration::ZERO));
+        assert_eq!(espera_de_reintento(true, 9), Some(Duration::ZERO));
+        assert_eq!(espera_de_reintento(true, 10), None);
+        assert_eq!(espera_de_reintento(false, 0), Some(ESPERA_INICIAL));
+        assert_eq!(espera_de_reintento(false, 2), Some(ESPERA_INICIAL * 4));
+        assert_eq!(espera_de_reintento(false, REINTENTOS), None);
     }
 
     #[test]
@@ -716,7 +868,7 @@ mod tests {
         let fuente = Guardada {
             respuestas: vec![
                 (
-                    "isrc/",
+                    "recording?fmt=json&limit=10&query=isrc",
                     json!({"recordings": [grabacion("a", lanz()), grabacion("b", lanz())]}),
                 ),
                 ("recording/c", grabacion("c", lanz())),
@@ -743,7 +895,7 @@ mod tests {
         assert!(!c[0].de_acoustid);
         let pedidas = cliente.fuente.pedidas.lock().unwrap().clone();
         assert!(
-            pedidas.iter().all(|p| !p.starts_with("recording?")),
+            pedidas.iter().all(|p| !p.contains("artist%3A")),
             "{pedidas:?}"
         );
     }

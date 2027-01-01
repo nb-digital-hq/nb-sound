@@ -142,6 +142,12 @@ export const ptAparte: Forma<TextosAparte> = {
         ayuda: 'Estão incompletos ou não podem ser lidos.'
       }
     },
+    sonido: {
+      falta:
+        'Conecte sua conta gratuita do AcoustID e o NB Sound poderá reconhecer músicas pelo som. Depois, use “Buscar de novo”.',
+      rechazada:
+        'O AcoustID não aceita mais sua conexão, então o NB Sound não está reconhecendo músicas pelo som. Conecte-a de novo.'
+    },
     esEsta: 'É esta',
     verMas: (v: number) => (v === 1 ? 'Outra versão' : `Outras ${v} versões`),
     verMenos: 'Menos versões',
@@ -639,10 +645,6 @@ export const ptAparte: Forma<TextosAparte> = {
         envia:
           'Título e artista, para procurar a letra se o serviço de letras sincronizadas não tiver.'
       },
-      deezer: {
-        nombre: 'Serviço de imagens musicais',
-        envia: 'O nome do artista ou do álbum, para procurar imagens.'
-      },
       wikipedia: {
         nombre: 'Enciclopédia livre',
         envia: 'O nome do artista, para procurar a foto dele.'
@@ -683,9 +685,25 @@ export const ptAparte: Forma<TextosAparte> = {
     sinLlavero:
       'Este sistema não tem chaveiro de senhas, então nenhuma chave pode ser salva. O NB Sound nunca a guarda em um arquivo.',
     noGuardado: 'Não foi possível salvar. Tente novamente.',
-    claveServicio: {
-      acoustId:
-        'Sem ela, uma música não é reconhecida pelo som. É gratuita: peça em acoustid.org com uma conta.'
+    acoustId: {
+      titulo: 'Conta do AcoustID',
+      sinConectar:
+        'Conecte-a para reconhecer músicas pelo som. É gratuita e você aprova em acoustid.org.',
+      conectada: 'Conectada. As músicas sem dados são reconhecidas pelo som.',
+      rechazada: 'O AcoustID não aceita mais esta conexão. Conecte-a de novo.',
+      apagado: 'Ative este serviço para conectar sua conta.',
+      conectar: 'Conectar',
+      reconectar: 'Conectar de novo',
+      desconectar: 'Desconectar',
+      cancelar: 'Cancelar',
+      esperando: (codigo: string) =>
+        `Aprove a conexão no seu navegador. Confira se o código é ${codigo}.`,
+      siNoAbre: 'Se não abriu, acesse:',
+      noSalio: {
+        rechazado: 'A conexão não foi aprovada.',
+        caducado: 'O código expirou. Tente de novo.',
+        error: 'Não foi possível falar com o AcoustID. Tente de novo.'
+      }
     }
   },
   inteligentes: {

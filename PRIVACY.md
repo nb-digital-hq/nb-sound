@@ -13,7 +13,8 @@ detailed Spanish reference is [docs/audit/privacy.md](docs/audit/privacy.md).
 * **Your music stays yours.** NB Sound writes in your music folder only when you import, edit a song's details or
   move your music to another folder. It never converts a file's format and never deletes a file without sending it to
   the system trash.
-* **No account.** No feature requires registration, an email address, a licence key or a sign-in.
+* **No account.** NB Sound has no accounts of its own. One optional feature, recognizing songs by their sound, uses a free
+  AcoustID account that you approve on its website; the resulting key stays in your system keyring.
 * **Portability.** A backup file holds the whole library state and restores it on another machine.
 
 ## 2. Zero telemetry
@@ -33,9 +34,9 @@ build checks (`scripts/check-network.mjs`). The gate enforces, in order:
 
 | Service | What is sent | When |
 |---|---|---|
-| AcoustID | The acoustic fingerprint and length of a song, never the audio | When identifying a song |
+| AcoustID | The acoustic fingerprint and length of a song, never the audio, with the key of your AcoustID account | When identifying a song, if you connected your account |
 | MusicBrainz, iTunes | Title, artist and album, or an identifier | When completing a song's details; MusicBrainz also for its credits, in the background, and for a singer's public profile in Concert |
-| Cover Art Archive, Deezer, Wikipedia, TheAudioDB | An album identifier or an artist or album name | When looking for covers and artist images, and photos of the singers for Concert |
+| Cover Art Archive, Wikipedia, TheAudioDB | An album identifier or an artist or album name | When looking for covers and artist images, and photos of the singers for Concert |
 | LRCLIB, lyrics.ovh | Title, artist, album and length | When looking for lyrics |
 | AI provider (Anthropic or OpenAI) | The details of a song and its candidates | Only if you enable AI tie-breaking with your own key |
 | Radio Browser | What you search for: text, country or band | Only if you enable it, when looking for live stations |

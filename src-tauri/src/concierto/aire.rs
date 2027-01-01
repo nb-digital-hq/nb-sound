@@ -17,9 +17,7 @@ use super::caras::Cara;
 use super::rostro::{self, Rostro};
 use super::{acuerdo, bd, caras, partes};
 use crate::catalogo::musicbrainz;
-use crate::catalogo::portadas_red::{
-    self, discos_en_deezer, ficha_artista, fotos_en_wikipedia, servicio_de, Fuente,
-};
+use crate::catalogo::portadas_red::{self, ficha_artista, fotos_en_wikipedia, servicio_de, Fuente};
 use crate::catalogo::texto::{construir_slug, para_comparacion, sin_artista};
 use crate::db::{self, BaseDeDatos};
 use crate::error::{NsError, NsResult};
@@ -304,11 +302,6 @@ pub fn averiguar(
             v.mirar(b, DE_DISCO);
         }
     }
-    if let (Some(id), false) = (ficha.deezer, v.bastan()) {
-        for url in discos_en_deezer(f, id) {
-            ver(&mut v, "deezer", &url, DE_DISCO);
-        }
-    }
     let genero = ficha.genero.filter(|g| cuerpo_de(g).is_some()).or_else(|| {
         (!ficha.conocida)
             .then(|| genero_en_musicbrainz(mb, nombre))
@@ -578,13 +571,7 @@ mod tests {
     fn aire_en_vivo() {
         let red = crate::net::Red::new(crate::net::PoliticaDeRed {
             general: true,
-            servicios: [
-                Servicio::Deezer,
-                Servicio::Itunes,
-                Servicio::Wikipedia,
-                Servicio::MusicBrainz,
-            ]
-            .into(),
+            servicios: [Servicio::Itunes, Servicio::Wikipedia, Servicio::MusicBrainz].into(),
         });
         let (f, mb) = (portadas_red::EnLaRed(&red), musicbrainz::EnLaRed::new(&red));
         assert!(caras::tests::con_biblioteca());

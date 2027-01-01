@@ -3,4 +3,8 @@
 /**
  * Qué claves hay guardadas. Las claves nunca vuelven a la interfaz.
  */
-export type ClavesServicios = { llavero: boolean, acoustId: boolean, };
+export type ClavesServicios = { llavero: boolean, acoustId: boolean, 
+/**
+ * AcoustID ya no acepta la que hay guardada: hay que volver a conectar.
+ */
+acoustIdRechazada: boolean, };

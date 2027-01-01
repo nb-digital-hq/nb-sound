@@ -50,6 +50,9 @@
     { id: 'danadas', icono: 'error', principal: 'descartar' }
   ];
 
+  /** Lo que el reconocimiento por sonido podría resolver. */
+  const SE_RECONOCERIAN = new Set<Grupo>(['elegir', 'sinConfirmar', 'noEncontradas']);
+
   /** Si hay candidatas, lo que se decide es cuál es, sea cual sea la causa. */
   function grupoDe(p: Pendiente): Grupo {
     if (p.candidatos.length > 0) return 'elegir';
@@ -98,6 +101,8 @@
   $effect(() => {
     void cargar();
   });
+
+  const conSonido = $derived(lista.some((p) => SE_RECONOCERIAN.has(grupoDe(p))));
 
   // Al terminar una importación puede haber pendientes nuevos.
   $effect(() => {
@@ -324,6 +329,12 @@
 
   {#if cargada && lista.length === 0}
     <EstadoVacio icono="correcto" titulo={t.vacioTitulo} texto={t.vacio} />
+  {/if}
+
+  {#if conSonido}
+    {#await import('./AvisoSonido.svelte') then m}
+      <m.default />
+    {/await}
   {/if}
 
   {#each grupos as g (g.id)}

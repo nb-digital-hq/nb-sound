@@ -143,6 +143,12 @@ export const enAparte: Forma<TextosAparte> = {
         ayuda: 'They are incomplete or cannot be read.'
       }
     },
+    sonido: {
+      falta:
+        'Connect your free AcoustID account so NB Sound can recognize songs by their sound. Then use “Search again”.',
+      rechazada:
+        'AcoustID no longer accepts your connection, so NB Sound is not recognizing songs by their sound. Connect it again.'
+    },
     esEsta: 'This one',
     verMas: (v: number) => (v === 1 ? 'Another version' : `${v} other versions`),
     verMenos: 'Fewer versions',
@@ -628,10 +634,6 @@ export const enAparte: Forma<TextosAparte> = {
         envia:
           'Title and artist, to look for lyrics if the synced lyrics service does not have them.'
       },
-      deezer: {
-        nombre: 'Music image service',
-        envia: 'The artist or album name, to look for images.'
-      },
       wikipedia: {
         nombre: 'Free encyclopedia',
         envia: 'The artist name, to look for their photo.'
@@ -672,9 +674,25 @@ export const enAparte: Forma<TextosAparte> = {
     sinLlavero:
       'This system has no password keyring, so no key can be saved. NB Sound never stores it in a file.',
     noGuardado: 'It could not be saved. Try again.',
-    claveServicio: {
-      acoustId:
-        'Without it, a song cannot be recognized by its sound. It is free: request one at acoustid.org with an account.'
+    acoustId: {
+      titulo: 'AcoustID account',
+      sinConectar:
+        'Connect it to recognize songs by their sound. It is free and you approve it at acoustid.org.',
+      conectada: 'Connected. Songs without details are recognized by their sound.',
+      rechazada: 'AcoustID no longer accepts this connection. Connect it again.',
+      apagado: 'Turn on this service to connect your account.',
+      conectar: 'Connect',
+      reconectar: 'Connect again',
+      desconectar: 'Disconnect',
+      cancelar: 'Cancel',
+      esperando: (codigo: string) =>
+        `Approve the connection in your browser. Check that the code is ${codigo}.`,
+      siNoAbre: 'If it did not open, go to:',
+      noSalio: {
+        rechazado: 'The connection was not approved.',
+        caducado: 'The code expired. Try again.',
+        error: 'AcoustID could not be reached. Try again.'
+      }
     }
   },
   inteligentes: {

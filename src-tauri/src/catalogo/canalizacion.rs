@@ -28,7 +28,7 @@ use super::etapas::{self, Tercera};
 use super::etiquetas::{self, Cruda, Escritura, Tecnico};
 use super::ia;
 use super::letras_red;
-use super::modelo::{CausaCuarentena, CausaRevision, DeAcoustid, Normalizada, Veredicto};
+use super::modelo::{CausaCuarentena, CausaRevision, DeAcoustid, Fuente, Normalizada, Veredicto};
 use super::musicbrainz::{self, Busqueda, Candidato};
 use super::normalizacion;
 use super::organizacion::{ruta_relativa, sin_conflicto, Destino};
@@ -663,10 +663,7 @@ fn identificar(e: &Entorno<'_>, ruta: &Path) -> Option<DeAcoustid> {
     let acoustid = e.clave_acoustid.as_deref().and_then(|clave| {
         let h: Huella = acoustid::calcular(&e.fpcalc, ruta).ok()?;
         let c = acoustid::consultar(e.red, clave, &h).ok()?;
-        Some(DeAcoustid {
-            grabaciones: c.iter().map(|x| x.mbid_grabacion.clone()).collect(),
-            confianzas: c.iter().map(|x| x.confianza).collect(),
-        })
+        Some(acoustid::reunir(&c, h.duracion_seg))
     });
     acoustid
 }
@@ -680,6 +677,8 @@ pub struct Identificada {
     pub veredicto: Veredicto,
     pub elegido: Option<Candidato>,
     pub puntaje: f64,
+    /// MusicBrainz no llegó a contestar: no es que no la conozca.
+    pub sin_respuesta: bool,
 }
 
 /// AcoustID, normalización, MusicBrainz, el emparejador (con la IA si
@@ -697,11 +696,42 @@ pub fn identificar_y_decidir(
 ) -> Result<Identificada, CausaCuarentena> {
     let acoustid = identificar(e, ruta);
     let n = normalizacion::normalizar(cruda, tecnico.duracion_seg, nombre, acoustid.as_ref())?;
+    let mb = musicbrainz::Cliente::new(musicbrainz::EnLaRed::new(e.red));
+    let itunes = |artista: &str, titulo: &str| {
+        e.red
+            .obtener(Servicio::Itunes, &etapas::url_itunes(artista, titulo), &[])
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .and_then(|v| etapas::pista_itunes(&v))
+    };
+    let cliente_ia =
+        e.ia.clone()
+            .map(|config| ia::ClienteIa { red: e.red, config });
+    Ok(decidir(
+        &mb,
+        &itunes,
+        cliente_ia
+            .as_ref()
+            .map(|c| c as &dyn emparejador::Desempate),
+        n,
+        acoustid,
+    ))
+}
+
+/// La decisión sobre unos datos ya normalizados, sin saber de dónde salen las
+/// respuestas: la aplicación le pasa la red y la medición de
+/// `tests/reconocimiento.rs`, respuestas guardadas.
+pub fn decidir<F: musicbrainz::Fuente>(
+    mb: &musicbrainz::Cliente<F>,
+    itunes: &dyn Fn(&str, &str) -> Option<etapas::PistaItunes>,
+    desempate: Option<&dyn emparejador::Desempate>,
+    n: Normalizada,
+    acoustid: Option<DeAcoustid>,
+) -> Identificada {
     let ctx = Contexto {
         norm: &n,
         acoustid: acoustid.as_ref(),
     };
-    let mb = musicbrainz::Cliente::new(musicbrainz::EnLaRed::new(e.red));
     let busqueda = Busqueda {
         artista: n.artista.clone(),
         titulo: n.titulo.clone(),
@@ -713,17 +743,10 @@ pub fn identificar_y_decidir(
         .as_ref()
         .map(|a| a.grabaciones.clone())
         .unwrap_or_default();
-    let candidatos = mb.candidatos(&busqueda, &de_acoustid).unwrap_or_default();
-    let cliente_ia =
-        e.ia.clone()
-            .map(|config| ia::ClienteIa { red: e.red, config });
-    let d = emparejador::evaluar(
-        candidatos.clone(),
-        &ctx,
-        cliente_ia
-            .as_ref()
-            .map(|c| c as &dyn emparejador::Desempate),
-    );
+    let respuesta = mb.candidatos(&busqueda, &de_acoustid);
+    let sin_respuesta = respuesta.is_err();
+    let candidatos = respuesta.unwrap_or_default();
+    let d = emparejador::evaluar(candidatos.clone(), &ctx, desempate);
     let (mut veredicto, mut elegido, mut puntaje) =
         (d.veredicto, d.elegido.map(|p| p.candidato), d.puntaje);
     if !veredicto.entra() {
@@ -732,16 +755,7 @@ pub fn identificar_y_decidir(
         }
     }
     if !veredicto.entra() && etapas::elegible_tercera(veredicto) {
-        let hint = e
-            .red
-            .obtener(
-                Servicio::Itunes,
-                &etapas::url_itunes(&n.artista, &n.titulo),
-                &[],
-            )
-            .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .and_then(|v| etapas::pista_itunes(&v));
+        let hint = itunes(&n.artista, &n.titulo);
         let otros = match hint.as_ref().and_then(|h| h.isrc.clone()) {
             Some(isrc) if busqueda.isrc.is_none() => mb
                 .candidatos(
@@ -762,14 +776,24 @@ pub fn identificar_y_decidir(
             Tercera::SinCambio => {}
         }
     }
-    Ok(Identificada {
+    // Un solo envío a AcoustID y nada en el archivo que lo confirme: lo dice la persona.
+    let por_confirmar = n.fuente_titulo == Fuente::Acoustid
+        && acoustid
+            .as_ref()
+            .and_then(|a| a.cancion.as_ref())
+            .is_some_and(|c| !c.segura);
+    if veredicto.entra() && por_confirmar {
+        veredicto = Veredicto::Revision(CausaRevision::PuntajeIntermedio);
+    }
+    Identificada {
         norm: n,
         acoustid,
         candidatos,
         veredicto,
         elegido,
         puntaje,
-    })
+        sin_respuesta,
+    }
 }
 
 /// Procesa un archivo de principio a fin.
@@ -841,8 +865,9 @@ pub fn procesar(e: &Entorno<'_>, g: &mut Gestor, ruta: &Path) -> NsResult<Result
         .red
         .autorizar(Servicio::MusicBrainz, "https://musicbrainz.org/ws/2/")
         .is_err();
-    if sin_red {
-        // Solo con las etiquetas: entra sin verificar si dicen qué es.
+    // Solo con las etiquetas: entra sin verificar si dicen qué es. Lo demás lo completa
+    // después el segundo plano.
+    let solo_con_etiquetas = || -> NsResult<Resultado> {
         let completa = cruda
             .titulo
             .as_deref()
@@ -861,10 +886,13 @@ pub fn procesar(e: &Entorno<'_>, g: &mut Gestor, ruta: &Path) -> NsResult<Result
         }
         let a = alta_tal_cual(&cruda, &nombre, tecnico.duracion_seg);
         let pista = importar(e, ruta, &a, &tecnico, &cruda, false)?;
-        return Ok(Resultado::Importada {
+        Ok(Resultado::Importada {
             pista,
             verificada: false,
-        });
+        })
+    };
+    if sin_red {
+        return solo_con_etiquetas();
     }
     let Identificada {
         norm: n,
@@ -873,6 +901,7 @@ pub fn procesar(e: &Entorno<'_>, g: &mut Gestor, ruta: &Path) -> NsResult<Result
         veredicto,
         elegido,
         puntaje,
+        sin_respuesta,
     } = match identificar_y_decidir(e, ruta, &cruda, &tecnico, &nombre) {
         Ok(i) => i,
         Err(c) => {
@@ -885,6 +914,9 @@ pub fn procesar(e: &Entorno<'_>, g: &mut Gestor, ruta: &Path) -> NsResult<Result
         }
     };
     let Some(c) = elegido.filter(|_| veredicto.entra()) else {
+        if sin_respuesta {
+            return solo_con_etiquetas();
+        }
         return a_por_revisar(
             e,
             ruta,

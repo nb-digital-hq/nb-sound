@@ -8,11 +8,14 @@ De un archivo cualquiera a una pista de la biblioteca con sus datos, su portada 
 
 1. **Validar.** Que se pueda leer y que su duración sea razonable. Lo dañado va a Por revisar.
 2. **Duplicados exactos.** La huella de contenido (SHA-256 del primer y el último MB) dice si el archivo ya está.
-3. **Identificar.** Con la red permitida y la clave de AcoustID, la huella de `fpcalc`; si el archivo trae un ISRC en
+3. **Identificar.** Con la red permitida y la cuenta de AcoustID conectada, la huella de `fpcalc`; si el archivo trae un ISRC en
    sus etiquetas, se usa para buscar la grabación. Sin red, un archivo con título y artista en sus etiquetas entra tal como está, sin verificar.
 4. **Normalizar.** Títulos y artistas a una forma comparable (Unicode NFKC/NFD, sin diacríticos, sin "feat." ni
-   sufijos de edición), para buscar y para comparar.
-5. **Buscar en MusicBrainz** por el identificador de AcoustID o por título, artista y álbum.
+   sufijos de edición), para buscar y para comparar. Si el archivo no dice quién canta, lo dice su sonido: la canción de
+   AcoustID que dura lo mismo y tiene al menos el doble de respaldo que cualquier otra. Con el respaldo de una sola
+   persona va a Por revisar.
+5. **Buscar en MusicBrainz** por el ISRC, por el identificador de AcoustID o por título y artista. Si lo encontrado son solo
+   conciertos, se pide la de estudio con la duración del archivo.
 6. **Decidir en tres etapas.** Cada candidato se puntúa por título, artista, álbum, duración e identificadores; se
    acepta, se compara con iTunes o se desempata con IA si la persona lo activó. Lo dudoso va a Por revisar con su
    causa.
@@ -21,7 +24,7 @@ De un archivo cualquiera a una pista de la biblioteca con sus datos, su portada 
 8. **Organizar.** Si viene de fuera de la carpeta de la música se **copia**; si ya está dentro, se mueve a su sitio:
    `Artista / tipo / Álbum / 01 - Canción`. Nunca se transcodifica.
 9. **Etiquetar.** `lofty` escribe las etiquetas y la portada en el archivo, en su formato.
-10. **Portada, letra e imagen del artista.** Cover Art Archive, iTunes, Deezer, Wikipedia o TheAudioDB para las
+10. **Portada, letra e imagen del artista.** Cover Art Archive, iTunes, Wikipedia o TheAudioDB para las
     imágenes; LRCLIB y lyrics.ovh para la letra, sincronizada si existe.
 
 Lo que entra lo hace en una transacción; lo que no, va a **Por revisar** con el archivo guardado en el directorio

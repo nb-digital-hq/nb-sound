@@ -6,10 +6,13 @@
 //! modelo; la clave va al llavero y **nunca vuelve al webview**: la interfaz solo
 //! sabe si hay una (ADR-009).
 
+use std::sync::Mutex;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
 
+use crate::catalogo::acoustid::{self, EstadoEnlace};
 use crate::db::{self, BaseDeDatos};
 use crate::error::{NsError, NsResult};
 use crate::net::{PoliticaDeRed, Red, Servicio};
@@ -225,6 +228,8 @@ impl ServicioConClave {
 pub struct ClavesServicios {
     pub llavero: bool,
     pub acoust_id: bool,
+    /// AcoustID ya no acepta la que hay guardada: hay que volver a conectar.
+    pub acoust_id_rechazada: bool,
 }
 
 #[must_use]
@@ -233,20 +238,78 @@ pub fn claves_servicios() -> ClavesServicios {
     ClavesServicios {
         llavero: secrets::disponible(),
         acoust_id: hay(ServicioConClave::AcoustId),
+        acoust_id_rechazada: acoustid::rechazada(),
     }
 }
 
-/// Guarda la clave de un servicio en el llavero.
+/// La conexión con AcoustID que la persona está aprobando en su navegador. Vive solo
+/// en memoria: al llavero llega cuando ya sirve, y la anterior sigue valiendo.
+static ENLACE: Mutex<Option<acoustid::Enlace>> = Mutex::new(None);
+
+/// Lo que se enseña mientras se aprueba. La clave no va aquí.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "../../src/lib/bindings/")]
+#[serde(rename_all = "camelCase")]
+pub struct EnlacePorAprobar {
+    pub codigo: String,
+    pub url: String,
+}
+
+fn enlace_pendiente() -> std::sync::MutexGuard<'static, Option<acoustid::Enlace>> {
+    ENLACE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Pide a AcoustID una conexión nueva y abre su página en el navegador.
 ///
 /// # Errors
 ///
-/// [`NsError::InvalidInput`] si está vacía; los de [`secrets::guardar`].
-pub fn guardar_clave_servicio(servicio: ServicioConClave, clave: &str) -> NsResult<()> {
-    let clave = clave.trim();
-    if clave.is_empty() {
-        return Err(NsError::InvalidInput);
+/// [`NsError::ComponentUnavailable`] sin llavero donde guardarla; los de
+/// [`acoustid::pedir_enlace`].
+pub fn conectar_acoustid(red: &Red) -> NsResult<EnlacePorAprobar> {
+    if !secrets::disponible() {
+        return Err(NsError::ComponentUnavailable);
     }
-    secrets::guardar(&servicio.cuenta(), clave)
+    let enlace = acoustid::pedir_enlace(red)?;
+    crate::explorador::abrir_en_navegador(&enlace.url);
+    let visible = EnlacePorAprobar {
+        codigo: enlace.codigo.clone(),
+        url: enlace.url.clone(),
+    };
+    *enlace_pendiente() = Some(enlace);
+    Ok(visible)
+}
+
+/// En qué va la conexión pedida; aprobada, la guarda en el llavero.
+///
+/// # Errors
+///
+/// Los de [`acoustid::estado_de_enlace`] y [`secrets::guardar`].
+pub fn estado_conexion_acoustid(red: &Red) -> NsResult<EstadoEnlace> {
+    let Some(enlace) = enlace_pendiente().clone() else {
+        return Ok(EstadoEnlace::Caducado);
+    };
+    let estado = acoustid::estado_de_enlace(red, &enlace.clave)?;
+    if estado == EstadoEnlace::Pendiente {
+        return Ok(estado);
+    }
+    // Pudo cancelarse o pedirse otra mientras AcoustID contestaba.
+    let mut pendiente = enlace_pendiente();
+    if pendiente.as_ref() != Some(&enlace) {
+        return Ok(EstadoEnlace::Caducado);
+    }
+    if estado == EstadoEnlace::Aprobado {
+        secrets::guardar(&ServicioConClave::AcoustId.cuenta(), &enlace.clave)?;
+        acoustid::olvidar_rechazo();
+    }
+    *pendiente = None;
+    Ok(estado)
+}
+
+/// Deja de esperar la aprobación.
+pub fn cancelar_conexion_acoustid() {
+    *enlace_pendiente() = None;
 }
 
 /// Olvida la clave de un servicio.
@@ -255,7 +318,9 @@ pub fn guardar_clave_servicio(servicio: ServicioConClave, clave: &str) -> NsResu
 ///
 /// Los de [`secrets::borrar`].
 pub fn borrar_clave_servicio(servicio: ServicioConClave) -> NsResult<()> {
-    secrets::borrar(&servicio.cuenta())
+    secrets::borrar(&servicio.cuenta())?;
+    acoustid::olvidar_rechazo();
+    Ok(())
 }
 
 #[cfg(test)]
@@ -271,10 +336,13 @@ mod tests {
             ServicioConClave::AcoustId.cuenta(),
             "acoustid@api.acoustid.org"
         );
-        assert_eq!(
-            guardar_clave_servicio(ServicioConClave::AcoustId, "   "),
-            Err(NsError::InvalidInput)
-        );
+    }
+
+    #[test]
+    fn sin_conexion_pedida_no_hay_nada_que_esperar() {
+        let red = Red::new(PoliticaDeRed::default());
+        cancelar_conexion_acoustid();
+        assert_eq!(estado_conexion_acoustid(&red), Ok(EstadoEnlace::Caducado));
     }
 
     #[test]
@@ -293,12 +361,25 @@ mod tests {
         cambiar_politica(&db, &red, nueva.clone()).unwrap();
         assert_eq!(red.autorizar(Servicio::Lrclib, url), Ok(()));
         assert_eq!(
-            red.autorizar(Servicio::Deezer, "https://api.deezer.com/x"),
+            red.autorizar(Servicio::Wikipedia, "https://en.wikipedia.org/x"),
             Err(NsError::ConsentRequired)
         );
         let guardada: PoliticaDeRed =
             serde_json::from_value(leer(&db, "politica_de_red").unwrap().unwrap()).unwrap();
         assert_eq!(guardada, nueva);
+    }
+
+    #[test]
+    fn un_servicio_retirado_no_borra_los_demas_permisos() {
+        let p: PoliticaDeRed = serde_json::from_str(
+            r#"{"general": true, "servicios": ["lrclib", "deezer", "wikipedia"]}"#,
+        )
+        .unwrap();
+        assert!(p.general);
+        assert_eq!(
+            p.servicios,
+            BTreeSet::from([Servicio::Lrclib, Servicio::Wikipedia])
+        );
     }
 
     #[test]

@@ -13,7 +13,7 @@
 | **Agregados**                       | Karaoke, análisis musical, pedidos al DJ, modelos de letras, traducción de letras, búsqueda por significado, notas del Modo músico, distinguir quién canta y, con una NVIDIA en Linux, la aceleración por GPU: qué hace cada uno, su tamaño, instalar y quitar      |
 | **Voces**                           | Las voces del locutor de Radio como tarjetas (nombre, mujer u hombre, acento): escuchar una a la vez, descargar, quitar y elegir la voz principal, que lee las dedicatorias y los avisos. Las de tu idioma se descargan solas si los agregados pueden usar internet |
 | **Permisos**                        | Si el cortafuegos deja conectar al teléfono y a los invitados del Modo fiesta, y pedir permiso con la ventana del sistema                                                                                                                                           |
-| **Privacidad y servicios en línea** | El interruptor general y uno por servicio, cada uno diciendo qué recibe; la clave de AcoustID                                                                                                                                                                       |
+| **Privacidad y servicios en línea** | El interruptor general y uno por servicio, cada uno diciendo qué recibe; la cuenta de AcoustID                                                                                                                                                                       |
 | **Inteligencia artificial**         | Desempatar con IA cuando dos versiones de una canción empatan, con tu propia cuenta (Anthropic u OpenAI); la clave va al llavero del sistema                                                                                                                        |
 | **Acerca de**                       | La versión, buscar e instalar actualizaciones, la licencia y los componentes de terceros                                                                                                                                                                            |
 
@@ -35,7 +35,7 @@ música ni tus claves. Restaurarla en otro equipo y elegir dónde está la músi
 ## Los servicios en línea
 
 Apagados, nada sale de tu equipo. Encendidos, cada servicio solo se usa si lo activas, y solo recibe lo que dice:
-AcoustID para reconocer canciones; MusicBrainz e iTunes para sus datos, y MusicBrainz para sus créditos; Cover Art Archive, Deezer, Wikipedia y
+AcoustID para reconocer canciones; MusicBrainz e iTunes para sus datos, y MusicBrainz para sus créditos; Cover Art Archive, Wikipedia y
 TheAudioDB para imágenes; LRCLIB y lyrics.ovh para letras; Radio
-Browser para buscar emisoras y la radio en vivo para escucharlas; los agregados; y las actualizaciones. AcoustID necesita una clave gratuita
-de acoustid.org.
+Browser para buscar emisoras y la radio en vivo para escucharlas; los agregados; y las actualizaciones. Para reconocer canciones por su
+sonido, pulsa **Conectar** debajo de AcoustID y aprueba la conexión en tu navegador con una cuenta gratuita de acoustid.org.

@@ -3,7 +3,7 @@
 //! - **Pista**: la que trae el archivo en sus etiquetas.
 //! - **Álbum**: Cover Art Archive (el lanzamiento y, si no, su grupo) y, si no
 //!   hay, iTunes.
-//! - **Artista**: TheAudioDB (si hay clave), Deezer, iTunes y Wikipedia, cada uno
+//! - **Artista**: TheAudioDB (si hay clave), iTunes y Wikipedia, cada uno
 //!   con su puntuación; gana la mayor.
 //!
 //! Una sola imagen por contenido, la de más resolución si la hay, y las
@@ -34,7 +34,7 @@ pub struct Imagen {
     pub ancho: u32,
     pub alto: u32,
     pub mime: &'static str,
-    /// `etiqueta`, `cover_art_archive`, `itunes`, `deezer`…
+    /// `etiqueta`, `cover_art_archive`, `itunes`…
     pub origen: &'static str,
 }
 
@@ -306,8 +306,6 @@ pub struct FichaArtista {
     pub conocida: bool,
     /// Más fotos suyas, para contrastar: sin puntuar.
     pub mas: Vec<(&'static str, String)>,
-    /// Quién es en Deezer, si se llama igual.
-    pub deezer: Option<i64>,
 }
 
 /// Las fotos de su artículo de Wikipedia cuyo archivo lleva su nombre. Son de
@@ -345,23 +343,6 @@ pub fn fotos_en_wikipedia(f: &dyn Fuente, nombre: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// Las portadas de sus discos en Deezer, para contrastar. Cota: 12.
-pub fn discos_en_deezer(f: &dyn Fuente, artista: i64) -> Vec<String> {
-    let url = format!("https://api.deezer.com/artist/{artista}/albums?limit=12");
-    f.json(Servicio::Deezer, &url)
-        .and_then(|d| {
-            Some(
-                d.get("data")?
-                    .as_array()?
-                    .iter()
-                    .filter_map(|a| Some(a.get("cover_big")?.as_str()?.to_owned()))
-                    .filter(|u| !u.is_empty())
-                    .collect(),
-            )
-        })
-        .unwrap_or_default()
-}
-
 /// `_score_candidate`.
 fn puntuar(origen: &str, base: f64, lado: u32) -> f64 {
     let res = if lado == 0 || lado >= RESOLUCION_MINIMA {
@@ -371,7 +352,6 @@ fn puntuar(origen: &str, base: f64, lado: u32) -> f64 {
     };
     let bono = match origen {
         "theaudiodb" => 0.10,
-        "deezer" => 0.07,
         "itunes" => 0.05,
         "wikipedia" => 0.02,
         _ => 0.0,
@@ -422,7 +402,6 @@ pub fn ficha_artista(f: &dyn Fuente, nombre: &str, clave_theaudiodb: Option<&str
     let mismo = |otro: &str| super::texto::para_comparacion(otro) == buscado;
     let mut genero = None;
     let mut mas = Vec::new();
-    let mut deezer = None;
     let mut conocida = false;
     let mut c: Vec<CandidataArtista> = Vec::new();
     let s = |v: &Value, k: &str| {
@@ -466,33 +445,6 @@ pub fn ficha_artista(f: &dyn Fuente, nombre: &str, clave_theaudiodb: Option<&str
                     puntaje: puntuar("theaudiodb", 0.8, 720),
                     seguro,
                 });
-            }
-        }
-    }
-    let url = format!("https://api.deezer.com/search/artist?q={}", quote(nombre));
-    if let Some(p) = f
-        .json(Servicio::Deezer, &url)
-        .and_then(|d| d.get("data")?.as_array()?.first().cloned())
-    {
-        if mismo(&s(&p, "name")) {
-            deezer = p.get("id").and_then(Value::as_i64);
-        }
-        for (k, lado) in [
-            ("picture_xl", 1000),
-            ("picture_big", 500),
-            ("picture_medium", 250),
-            ("picture", 0),
-        ] {
-            let u = s(&p, k);
-            if !u.is_empty() {
-                c.push(CandidataArtista {
-                    origen: "deezer",
-                    url: u,
-                    lado,
-                    puntaje: puntuar("deezer", 0.72, lado),
-                    seguro: mismo(&s(&p, "name")),
-                });
-                break;
             }
         }
     }
@@ -555,14 +507,12 @@ pub fn ficha_artista(f: &dyn Fuente, nombre: &str, clave_theaudiodb: Option<&str
         genero,
         conocida,
         mas,
-        deezer,
     }
 }
 
 pub(crate) fn servicio_de(origen: &str) -> Servicio {
     match origen {
         "theaudiodb" => Servicio::TheAudioDb,
-        "deezer" => Servicio::Deezer,
         "itunes" => Servicio::Itunes,
         _ => Servicio::Wikipedia,
     }
@@ -750,8 +700,8 @@ mod tests {
         let f = Guardada {
             json: HashMap::from([
                 (
-                    "api.deezer.com",
-                    json!({"data": [{"picture_xl": "https://d/xl.png"}]}),
+                    "theaudiodb.com",
+                    json!({"artists": [{"strArtist": "Maná", "strArtistThumb": "https://d/xl.png"}]}),
                 ),
                 (
                     "en.wikipedia.org",
@@ -763,20 +713,20 @@ mod tests {
                 ("https://w/t.png".to_owned(), png(200)),
             ]),
         };
-        let c = ficha_artista(&f, "Maná", None).candidatas;
+        let c = ficha_artista(&f, "Maná", Some("2")).candidatas;
         assert_eq!(
             c.iter().map(|x| (x.origen, x.puntaje)).collect::<Vec<_>>(),
-            [("deezer", 0.84), ("wikipedia", 0.52)]
+            [("theaudiodb", 0.95), ("wikipedia", 0.52)]
         );
         for nadie in ["Desconocido", "Unknown Artist", "Vários artistas"] {
             assert!(ficha_artista(&f, nadie, None).candidatas.is_empty());
         }
-        let elegida = |vale: fn(&[u8]) -> bool| imagen_artista(&f, "Maná", None, vale);
-        assert_eq!(elegida(|_| true).unwrap().origen, "deezer");
+        let elegida = |vale: fn(&[u8]) -> bool| imagen_artista(&f, "Maná", Some("2"), vale);
+        assert_eq!(elegida(|_| true).unwrap().origen, "theaudiodb");
         // Se prefiere la que enseña la cara; si no la enseña ninguna, la primera.
         let w = elegida(|b| b.len() == png(200).len()).unwrap();
         assert_eq!(w.origen, "wikipedia");
-        assert_eq!(elegida(|_| false).unwrap().origen, "deezer");
+        assert_eq!(elegida(|_| false).unwrap().origen, "theaudiodb");
     }
 
     #[test]
@@ -785,7 +735,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let rutas = Rutas::bajo(&dir).unwrap();
         let db = BaseDeDatos::en_memoria().unwrap();
-        let i = Imagen::de(png(300), "deezer").unwrap();
+        let i = Imagen::de(png(300), "itunes").unwrap();
         let a = guardar(&db, &rutas, &i).unwrap();
         assert_eq!(guardar(&db, &rutas, &i).unwrap(), a);
         let n: i64 = db

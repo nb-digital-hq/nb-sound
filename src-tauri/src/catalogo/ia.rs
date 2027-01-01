@@ -379,6 +379,7 @@ mod tests {
         let acoustid = DeAcoustid {
             grabaciones: (1..=5).map(|i| format!("r{i}")).collect(),
             confianzas: vec![0.8, 0.95],
+            cancion: None,
         };
         let ctx = Contexto {
             norm: &n,

@@ -50,6 +50,6 @@ pudieran oponerse a cambiar la licencia.
 ## Consecuencias
 
 - **Positivas:** la misma licencia que el resto de la suite; sin código GPL ni servicios no públicos.
-- **Negativas:** sin Shazam se reconocen menos canciones sin etiquetas, sobre todo sin la clave de AcoustID.
+- **Negativas:** sin Shazam se reconocen menos canciones sin etiquetas, sobre todo sin la cuenta de AcoustID.
 - **Riesgos y cómo se vigilan:** que el MTG cambie sus condiciones; afecta a un agregado, no a la aplicación.
   `cargo deny check licenses` corre en cada CI.

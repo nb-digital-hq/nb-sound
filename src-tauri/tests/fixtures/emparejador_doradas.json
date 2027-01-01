@@ -4980,9 +4980,9 @@
         "causa_normalizacion": null,
         "decision": {
           "tipo": "revision",
-          "causa": "candidatos_ambiguos",
-          "puntaje": 0.55,
-          "elegido": "r98-1"
+          "causa": "puntaje_intermedio",
+          "puntaje": 0.67,
+          "elegido": "r98-0"
         }
       }
     },
@@ -9508,7 +9508,7 @@
         "decision": {
           "tipo": "aceptado",
           "causa": null,
-          "puntaje": 0.83,
+          "puntaje": 0.98,
           "elegido": "r183-2"
         }
       }
@@ -15477,7 +15477,7 @@
           "tipo": "cuarentena",
           "causa": "puntaje_bajo",
           "puntaje": 0.365,
-          "elegido": "r287-1"
+          "elegido": "r287-0"
         }
       }
     },
@@ -20233,9 +20233,9 @@
         "ok": true,
         "causa_normalizacion": null,
         "decision": {
-          "tipo": "revision",
-          "causa": "candidatos_ambiguos",
-          "puntaje": 0.73,
+          "tipo": "aceptado",
+          "causa": null,
+          "puntaje": 0.88,
           "elegido": "r372-0"
         }
       }

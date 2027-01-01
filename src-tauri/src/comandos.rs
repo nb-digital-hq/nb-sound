@@ -974,21 +974,31 @@ pub async fn claves_servicios() -> NsResult<crate::privacidad::ClavesServicios> 
         .map_err(|_| NsError::Internal)
 }
 
-/// Guarda la clave de un servicio en el llavero; la clave no vuelve.
+/// Empieza la conexión con AcoustID: abre su página y devuelve el código que se ve allí.
 #[tauri::command]
-pub async fn guardar_clave_servicio(
-    servicio: crate::privacidad::ServicioConClave,
-    clave: String,
-) -> NsResult<crate::privacidad::ClavesServicios> {
-    if clave.chars().count() > 1_000 {
-        return Err(NsError::InvalidInput);
-    }
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::privacidad::guardar_clave_servicio(servicio, &clave)?;
-        Ok(crate::privacidad::claves_servicios())
-    })
-    .await
-    .map_err(|_| NsError::Internal)?
+pub async fn conectar_acoustid(
+    estado: tauri::State<'_, Estado>,
+) -> NsResult<crate::privacidad::EnlacePorAprobar> {
+    let red = std::sync::Arc::clone(&estado.red);
+    tauri::async_runtime::spawn_blocking(move || crate::privacidad::conectar_acoustid(&red))
+        .await
+        .map_err(|_| NsError::Internal)?
+}
+
+#[tauri::command]
+pub async fn estado_conexion_acoustid(
+    estado: tauri::State<'_, Estado>,
+) -> NsResult<crate::catalogo::acoustid::EstadoEnlace> {
+    let red = std::sync::Arc::clone(&estado.red);
+    tauri::async_runtime::spawn_blocking(move || crate::privacidad::estado_conexion_acoustid(&red))
+        .await
+        .map_err(|_| NsError::Internal)?
+}
+
+#[tauri::command]
+pub async fn cancelar_conexion_acoustid() -> NsResult<()> {
+    crate::privacidad::cancelar_conexion_acoustid();
+    Ok(())
 }
 
 #[tauri::command]

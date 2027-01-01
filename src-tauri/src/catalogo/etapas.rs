@@ -7,7 +7,7 @@
 
 use serde_json::Value;
 
-use super::emparejador::{Contexto, UMBRAL_REVISAR};
+use super::emparejador::{misma_cancion, Contexto, UMBRAL_REVISAR};
 use super::modelo::{CausaCuarentena, CausaRevision, Veredicto};
 use super::musicbrainz::Candidato;
 use super::texto::{limpiar_version_titulo, para_comparacion, redondear, similitud_combinada};
@@ -173,7 +173,11 @@ fn mejores(ctx: &Contexto<'_>, candidatos: Vec<Candidato>) -> Option<(Candidato,
         })
         .collect();
     a.sort_by(|x, y| y.1.total_cmp(&x.1));
-    let segundo = a.get(1).map_or(0.0, |x| x.1);
+    let segundo = a
+        .iter()
+        .skip(1)
+        .find(|x| !misma_cancion(&a[0].0, &x.0))
+        .map_or(0.0, |x| x.1);
     let (mejor, e) = a.into_iter().next()?;
     Some((mejor, e, segundo))
 }
@@ -431,6 +435,7 @@ mod tests {
         let a = DeAcoustid {
             grabaciones: vec!["a".into()],
             confianzas: vec![0.9],
+            cancion: None,
         };
         let ctx = Contexto {
             norm: &n,

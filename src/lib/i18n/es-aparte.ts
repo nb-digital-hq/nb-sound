@@ -143,6 +143,12 @@ export const esAparte = {
         ayuda: 'Están incompletos o no se pueden leer.'
       }
     },
+    sonido: {
+      falta:
+        'Conecta tu cuenta gratuita de AcoustID y NB Sound podrá reconocer canciones por su sonido. Después, usa «Buscar de nuevo».',
+      rechazada:
+        'AcoustID ya no acepta tu conexión, así que NB Sound no está reconociendo canciones por su sonido. Vuelve a conectarla.'
+    },
     esEsta: 'Es esta',
     verMas: (n: number) => (n === 1 ? 'Otra versión' : `Otras ${n} versiones`),
     verMenos: 'Menos versiones',
@@ -660,10 +666,6 @@ export const esAparte = {
         envia:
           'Título y artista, para buscar la letra si el servicio de letras sincronizadas no la tiene.'
       },
-      deezer: {
-        nombre: 'Servicio de imágenes musicales',
-        envia: 'El nombre del artista o del álbum, para buscar imágenes.'
-      },
       wikipedia: {
         nombre: 'Enciclopedia libre',
         envia: 'El nombre del artista, para buscar su foto.'
@@ -704,9 +706,25 @@ export const esAparte = {
     sinLlavero:
       'Este sistema no tiene llavero de contraseñas, así que no se puede guardar ninguna clave. NB Sound nunca la guarda en un archivo.',
     noGuardado: 'No se pudo guardar. Vuelve a intentarlo.',
-    claveServicio: {
-      acoustId:
-        'Sin ella no se reconoce una canción por su sonido. Es gratuita: se pide en acoustid.org con una cuenta.'
+    acoustId: {
+      titulo: 'Cuenta de AcoustID',
+      sinConectar:
+        'Conéctala para reconocer canciones por su sonido. Es gratuita y se aprueba en acoustid.org.',
+      conectada: 'Conectada. Las canciones sin datos se reconocen por su sonido.',
+      rechazada: 'AcoustID ya no acepta esta conexión. Vuelve a conectarla.',
+      apagado: 'Enciende este servicio para conectar tu cuenta.',
+      conectar: 'Conectar',
+      reconectar: 'Volver a conectar',
+      desconectar: 'Desconectar',
+      cancelar: 'Cancelar',
+      esperando: (codigo: string) =>
+        `Aprueba la conexión en tu navegador. Comprueba que el código sea ${codigo}.`,
+      siNoAbre: 'Si no se abrió, entra en:',
+      noSalio: {
+        rechazado: 'No se aprobó la conexión.',
+        caducado: 'El código caducó. Vuelve a intentarlo.',
+        error: 'No se pudo hablar con AcoustID. Inténtalo de nuevo.'
+      }
     }
   },
   inteligentes: {

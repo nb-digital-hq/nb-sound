@@ -70,6 +70,29 @@ pub fn mostrar(archivo: &Path) {
     }
 }
 
+/// Abre una página en el navegador de la persona. Solo `https`.
+pub fn abrir_en_navegador(url: &str) {
+    if !url.starts_with("https://") || url.contains(char::is_whitespace) {
+        return;
+    }
+    #[cfg(target_os = "windows")]
+    let orden = ("rundll32", vec!["url.dll,FileProtocolHandler", url]);
+    #[cfg(target_os = "macos")]
+    let orden = ("open", vec![url]);
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let orden = ("xdg-open", vec![url]);
+    // Desde el AppImage, el navegador no debe cargar las librerías que viajan con NB Sound.
+    let abierto = std::process::Command::new(orden.0)
+        .args(orden.1)
+        .env_remove("LD_LIBRARY_PATH")
+        .env_remove("LD_PRELOAD")
+        .env_remove("GIO_MODULE_DIR")
+        .spawn();
+    if let Err(error) = abierto {
+        tracing::warn!(%error, "no se pudo abrir el navegador");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

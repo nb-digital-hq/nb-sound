@@ -44,6 +44,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.100.0
+          components: rustfmt, clippy
       - run: pnpm install --frozen-lockfile
       - name: Binarios del instalador, con su SHA-256 comprobado
         run: pnpm binarios

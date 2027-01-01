@@ -35,7 +35,6 @@ pub enum Servicio {
     Itunes,
     Lrclib,
     LyricsOvh,
-    Deezer,
     Wikipedia,
     TheAudioDb,
     /// El directorio abierto de emisoras en vivo (ADR-021).
@@ -49,14 +48,13 @@ pub enum Servicio {
 }
 
 impl Servicio {
-    pub const TODOS: [Servicio; 14] = [
+    pub const TODOS: [Servicio; 13] = [
         Servicio::AcoustId,
         Servicio::MusicBrainz,
         Servicio::CoverArtArchive,
         Servicio::Itunes,
         Servicio::Lrclib,
         Servicio::LyricsOvh,
-        Servicio::Deezer,
         Servicio::Wikipedia,
         Servicio::TheAudioDb,
         Servicio::RadioBrowser,
@@ -76,7 +74,6 @@ impl Servicio {
             Self::Itunes => &["itunes.apple.com", ".mzstatic.com"],
             Self::Lrclib => &["lrclib.net"],
             Self::LyricsOvh => &["api.lyrics.ovh"],
-            Self::Deezer => &["api.deezer.com", ".dzcdn.net"],
             Self::Wikipedia => &[".wikipedia.org", ".wikimedia.org"],
             Self::TheAudioDb => &["www.theaudiodb.com", "r2.theaudiodb.com"],
             // Los espejos del directorio se reparten por DNS bajo el mismo dominio.
@@ -104,12 +101,33 @@ impl Servicio {
 
 /// Lo que el usuario consintió. De fábrica **no sale nada**: el primer
 /// arranque pregunta, y Ajustes lo cambia servicio a servicio.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "../../src/lib/bindings/")]
 #[serde(rename_all = "camelCase")]
 pub struct PoliticaDeRed {
     pub general: bool,
     pub servicios: BTreeSet<Servicio>,
+}
+
+/// Un servicio retirado (Deezer, en la 1.1.3) no se lleva por delante lo demás que la
+/// persona consintió.
+impl<'de> Deserialize<'de> for PoliticaDeRed {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct Guardada {
+            general: bool,
+            servicios: Vec<serde_json::Value>,
+        }
+        let g = Guardada::deserialize(d)?;
+        Ok(Self {
+            general: g.general,
+            servicios: g
+                .servicios
+                .into_iter()
+                .filter_map(|v| serde_json::from_value(v).ok())
+                .collect(),
+        })
+    }
 }
 
 impl PoliticaDeRed {

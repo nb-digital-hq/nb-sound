@@ -3,6 +3,38 @@
 All notable changes to NB Sound are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.1.3] - 2027-01-01
+
+### Changed
+
+- Recognizing songs by their sound is now connected with a button: press Connect in Settings, Privacy and approve it in
+  your browser. There is no key to request or paste.
+
+### Removed
+
+- Deezer is no longer used for artist images and covers: its terms do not allow the use NB Sound makes of them. The other
+  image sources stay, and so do the images you already have and the rest of your privacy settings.
+
+### Fixed
+
+- Songs with an ISRC, the code that identifies a recording, are recognized. NB Sound asked MusicBrainz for them in a way it
+  always rejected, and they ended in "To review".
+- Songs downloaded from YouTube are recognized: the channel, such as "ArtistVEVO" or "Artist - Topic", is no longer taken
+  for the artist.
+- A song released on several albums is no longer treated as a doubt when its length matches, and the studio version is
+  preferred over concerts, remixes and various-artists compilations unless the file says otherwise.
+- Songs reach "To review" less often when MusicBrainz is busy: NB Sound now asks again at the pace it requests, instead of
+  waiting longer each time and giving up.
+- Recognizing songs by their sound works again. Since January 1, 2027, AcoustID also requires a key for each person, and
+  rejected every request. If you had saved a key, connect your account once.
+- Songs without a title or an artist are recognized by their sound. NB Sound set them aside before looking at what AcoustID
+  had answered. When only one person backs the answer, the song waits in "To review" for your confirmation.
+- "To review" says when songs are not being recognized by their sound, instead of failing without notice.
+
+### Security
+
+- Updated `zbus`, used to talk to the Linux desktop (RUSTSEC-2026-0752).
+
 ## [1.1.2] - 2026-12-31
 
 ### Fixed

@@ -15,8 +15,10 @@ import type {
   DatosAlbum,
   DatosPista,
   Descubrimiento,
+  EnlacePorAprobar,
   EstadoAgregado,
   EstadoCopia,
+  EstadoEnlace,
   EstadoFiesta,
   EstructuraCarpetas,
   FrecuenciaCopia,
@@ -319,18 +321,25 @@ export function borrarClaveIa(): Promise<AjustesIa> {
   return call<AjustesIa>('borrar_clave_ia');
 }
 
-export type { ClavesServicios, ServicioConClave };
+export type { ClavesServicios, EnlacePorAprobar, EstadoEnlace, ServicioConClave };
 
 /** Qué claves de servicio hay en el llavero; las claves no cruzan el puente de vuelta. */
 export function clavesServicios(): Promise<ClavesServicios> {
   return call<ClavesServicios>('claves_servicios');
 }
 
-export function guardarClaveServicio(
-  servicio: ServicioConClave,
-  clave: string
-): Promise<ClavesServicios> {
-  return call<ClavesServicios>('guardar_clave_servicio', { servicio, clave });
+/** Abre la página de AcoustID en el navegador; el código es el que se ve allí. */
+export function conectarAcoustId(): Promise<EnlacePorAprobar> {
+  return call<EnlacePorAprobar>('conectar_acoustid');
+}
+
+/** Aprobada, la clave ya está en el llavero. */
+export function estadoConexionAcoustId(): Promise<EstadoEnlace> {
+  return call<EstadoEnlace>('estado_conexion_acoustid');
+}
+
+export function cancelarConexionAcoustId(): Promise<void> {
+  return call<void>('cancelar_conexion_acoustid');
 }
 
 export function borrarClaveServicio(servicio: ServicioConClave): Promise<ClavesServicios> {

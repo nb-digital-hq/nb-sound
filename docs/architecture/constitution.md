@@ -56,7 +56,7 @@ Solo se admiten cambios **aditivos**, que el cliente ignora por diseño.
 
 ## 5. Nada sale del dispositivo sin consentimiento
 
-AcoustID, MusicBrainz, Cover Art Archive, iTunes, LRCLIB, lyrics.ovh, Deezer, Wikipedia, TheAudioDB, Radio
+AcoustID, MusicBrainz, Cover Art Archive, iTunes, LRCLIB, lyrics.ovh, Wikipedia, TheAudioDB, Radio
 Browser, la radio en vivo, el desempate por IA, los agregados y las actualizaciones son salidas de red. Cada una pasa por una única puerta que
 comprueba el interruptor general y el consentimiento por servicio. Los registros no contienen rutas, títulos,
 artistas ni claves. No hay telemetría de ninguna clase.

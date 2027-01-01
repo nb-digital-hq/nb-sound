@@ -16,7 +16,6 @@ import {
   clavesServicios,
   guardarAjustesIa,
   guardarClaveIa,
-  guardarClaveServicio,
   politicaRed,
   type ServicioConClave
 } from '#lib/core/ipc/aparte.ts';
@@ -31,7 +30,6 @@ export const SERVICIOS_EN_LINEA = [
   'itunes',
   'lrclib',
   'lyricsOvh',
-  'deezer',
   'wikipedia',
   'theAudioDb',
   'radioBrowser',
@@ -83,15 +81,6 @@ class Privacidad {
       ...this.politica,
       servicios: activo ? [...resto, servicio] : resto
     });
-  }
-
-  async guardarClaveServicio(servicio: ServicioConClave, clave: string): Promise<void> {
-    try {
-      this.claves = await guardarClaveServicio(servicio, clave);
-      this.fallo = false;
-    } catch {
-      this.fallo = true;
-    }
   }
 
   async olvidarClaveServicio(servicio: ServicioConClave): Promise<void> {

@@ -199,10 +199,6 @@ fn suma_python(valores: impl Iterator<Item = f64>) -> f64 {
 pub fn puntuar(c: &mut Candidato, ctx: &Contexto<'_>) -> Detalle {
     let n = ctx.norm;
     let isrc_archivo = ctx.isrc();
-    // Cada puntuación empieza con la lista vacía y la sustituye al final: las
-    // marcas `tipo_secundario:` que puso el cliente de MusicBrainz no llegan
-    // aquí, y la penalización por vivo o remix no se aplica (el tipo penalizado sí
-    // cuenta, por `puntuar_tipo`).
     c.penalizaciones.clear();
     let mut d = Detalle {
         isrc: match (isrc_archivo, c.isrc.as_deref()) {
@@ -265,20 +261,6 @@ pub fn puntuar(c: &mut Candidato, ctx: &Contexto<'_>) -> Detalle {
     let mut p = suma_python(PESOS.iter().map(|(k, w)| d.de(*k) * w));
     if c.penalizaciones.iter().any(|x| x == "compilacion") {
         p -= PENALIZACION_RECOPILATORIO;
-    }
-    let secundarios: Vec<String> = c
-        .penalizaciones
-        .iter()
-        .filter_map(|x| x.strip_prefix("tipo_secundario:").map(str::to_owned))
-        .collect();
-    if !secundarios.is_empty() {
-        match variante.filter(|v| secundarios.iter().any(|s| s == v)) {
-            Some(v) => {
-                p -= PENALIZACION_VIVO_REMIX * 0.30;
-                c.penalizaciones.push(format!("variante_coincide:{v}"));
-            }
-            None => p -= PENALIZACION_VIVO_REMIX,
-        }
     }
     if let (Some(a), Some(b)) = (n.anio, c.anio) {
         if a == b {
@@ -388,6 +370,78 @@ fn umbrales(ctx: &Contexto<'_>, mejor: &Puntuado, puntaje: f64) -> Veredicto {
     Veredicto::Cuarentena(causa_cuarentena(mejor))
 }
 
+/// Si dos candidatos son la misma canción: MusicBrainz guarda una grabación por cada
+/// edición, y elegir entre ellas no es dudar de cuál es la canción.
+pub(super) fn misma_cancion(a: &Candidato, b: &Candidato) -> bool {
+    let titulo = |c: &Candidato| para_comparacion(&limpiar_version_titulo(&c.titulo));
+    let duracion = match (a.duracion_seg, b.duracion_seg) {
+        (Some(x), Some(y)) => (x - y).abs() <= 10.0,
+        _ => true,
+    };
+    duracion
+        && !titulo(a).is_empty()
+        && titulo(a) == titulo(b)
+        && para_comparacion(&a.artista) == para_comparacion(&b.artista)
+        && detectar_tipo_variante(&a.titulo) == detectar_tipo_variante(&b.titulo)
+        && a.otra_toma() == b.otra_toma()
+}
+
+/// Si entre los candidatos está la de estudio y el archivo no dice ser otra cosa, los
+/// directos y las remezclas pierden puntos: el mismo título no los hace una duda.
+fn preferir_la_de_estudio(ps: &mut [Puntuado], ctx: &Contexto<'_>) {
+    let n = ctx.norm;
+    let dice_ser_otra = detectar_tipo_variante(&n.titulo)
+        .or_else(|| detectar_tipo_variante(&n.album))
+        .is_some();
+    let hay_de_estudio = ps.iter().any(|p| {
+        let d = &p.detalle;
+        p.candidato.oficial
+            && !p.candidato.otra_toma()
+            && d.titulo >= 0.90
+            && d.artista >= 0.85
+            && d.duracion >= 0.75
+    });
+    if dice_ser_otra || !hay_de_estudio {
+        return;
+    }
+    for p in ps.iter_mut() {
+        let es_su_disco = !n.album_para_match.is_empty() && p.detalle.album >= 0.9;
+        if p.candidato.otra_toma() && !es_su_disco {
+            p.candidato.puntaje = f64::max(0.0, p.candidato.puntaje - PENALIZACION_VIVO_REMIX);
+            p.candidato.penalizaciones.push("otra_toma".into());
+        }
+    }
+}
+
+/// De las ediciones de la canción mejor puntuada, la que conviene: si el archivo dice
+/// de qué disco es, manda la puntuación; si no, el disco original antes que un
+/// recopilatorio o una reedición. `ps` viene ordenado.
+fn mejor_edicion(ps: &[Puntuado], ctx: &Contexto<'_>) -> usize {
+    let primera = &ps[0].candidato;
+    if !ctx.norm.album_para_match.is_empty() {
+        return 0;
+    }
+    let preferencia = |c: &Candidato| {
+        (
+            c.recopilatorio || !c.secundarios.is_empty(),
+            !c.oficial,
+            ACEPTADOS.iter().position(|t| *t == c.tipo).unwrap_or(9),
+            c.anio.unwrap_or(i32::MAX),
+        )
+    };
+    (0..ps.len())
+        .filter(|&i| {
+            let c = &ps[i].candidato;
+            i == 0
+                || (primera.puntaje - c.puntaje < DISTANCIA_MINIMA
+                    && ps[i].detalle.duracion >= ps[0].detalle.duracion
+                    && !c.album.is_empty()
+                    && misma_cancion(primera, c))
+        })
+        .min_by_key(|&i| (preferencia(&ps[i].candidato), i))
+        .unwrap_or(0)
+}
+
 /// `evaluar_candidatos`: puntúa, aplica la validación cruzada y la penalización
 /// por ambigüedad, consulta a la IA si hay empate y aplica los umbrales.
 pub fn evaluar(
@@ -414,13 +468,25 @@ pub fn evaluar(
             }
         })
         .collect();
+    preferir_la_de_estudio(&mut ps, ctx);
     // Orden estable de mayor a menor, como `sort(reverse=True)` de Python.
     let ordenar = |ps: &mut Vec<Puntuado>| {
         ps.sort_by(|a, b| b.candidato.puntaje.total_cmp(&a.candidato.puntaje));
     };
     ordenar(&mut ps);
-    let distancia = ps[0].candidato.puntaje - ps.get(1).map_or(0.0, |s| s.candidato.puntaje);
-    let ambiguo = ps.len() > 1 && distancia < DISTANCIA_MINIMA;
+    let arriba = ps[0].candidato.puntaje;
+    let edicion = mejor_edicion(&ps, ctx);
+    let mut elegida = ps.remove(edicion);
+    // La certeza es la de la canción, no la de la edición.
+    elegida.candidato.puntaje = arriba;
+    ps.insert(0, elegida);
+    // Que sea la misma canción en otro disco solo quita la duda si dura lo que el archivo.
+    let encaja = ps[0].detalle.duracion >= 0.75;
+    let rival = ps[1..]
+        .iter()
+        .find(|p| !encaja || !misma_cancion(&ps[0].candidato, &p.candidato));
+    let distancia = arriba - rival.map_or(0.0, |s| s.candidato.puntaje);
+    let ambiguo = rival.is_some() && distancia < DISTANCIA_MINIMA;
     if ambiguo {
         let m = &mut ps[0].candidato;
         let antes = m.puntaje;
@@ -539,6 +605,17 @@ mod tests {
         assert!(d.puntaje >= UMBRAL_ACEPTAR, "{}", d.puntaje);
     }
 
+    /// La misma canción en acústico: otra versión, no otra edición.
+    fn otra_version(id: &str) -> Candidato {
+        cand(
+            id,
+            "Clavado en un bar (Acoustic)",
+            "Maná",
+            "Sueños líquidos",
+            "Album",
+        )
+    }
+
     #[test]
     fn dos_candidatos_casi_iguales_quedan_en_revision_por_ambiguedad() {
         let n = norm("Clavado en un bar", "Maná", "", 300.0);
@@ -549,7 +626,7 @@ mod tests {
         let d = evaluar(
             vec![
                 cand("a", "Clavado en un bar", "Maná", "Sueños líquidos", "Album"),
-                cand("b", "Clavado en un bar", "Maná", "Sueños líquidos", "Album"),
+                otra_version("b"),
             ],
             &ctx,
             None,
@@ -581,7 +658,7 @@ mod tests {
         let d = evaluar(
             vec![
                 cand("a", "Clavado en un bar", "Maná", "Sueños líquidos", "Album"),
-                cand("b", "Clavado en un bar", "Maná", "Sueños líquidos", "Album"),
+                otra_version("b"),
             ],
             &ctx,
             Some(&Elige),
@@ -607,6 +684,103 @@ mod tests {
         ];
         let d = evaluar(vec![c], &ctx, None);
         assert!(!d.veredicto.entra(), "{d:?}");
+    }
+
+    #[test]
+    fn varias_ediciones_de_la_misma_cancion_no_son_una_duda() {
+        let n = norm("Hechicera", "Maná", "", 300.0);
+        let ctx = Contexto {
+            norm: &n,
+            acoustid: None,
+        };
+        let recopilatorio = Candidato {
+            anio: Some(2001),
+            secundarios: vec!["Compilation".into()],
+            ..cand("a", "Hechicera", "Maná", "Grandes éxitos", "Album")
+        };
+        let original = cand("b", "Hechicera", "Maná", "Sueños líquidos", "Album");
+        let reedicion = Candidato {
+            anio: Some(2012),
+            ..cand(
+                "c",
+                "Hechicera (Remastered)",
+                "Maná",
+                "Sueños líquidos",
+                "Album",
+            )
+        };
+        let d = evaluar(vec![recopilatorio, reedicion, original], &ctx, None);
+        assert_eq!(d.veredicto, Veredicto::Aceptado, "{d:?}");
+        assert_eq!(d.elegido.unwrap().candidato.mbid_grabacion, "b");
+    }
+
+    #[test]
+    fn si_la_duracion_no_encaja_la_duda_sigue() {
+        let n = norm("Hechicera", "Maná", "Sueños líquidos", 300.0);
+        let ctx = Contexto {
+            norm: &n,
+            acoustid: None,
+        };
+        let corta = |id: &str| Candidato {
+            duracion_seg: Some(228.5),
+            ..cand(id, "Hechicera", "Maná", "Sueños líquidos", "Album")
+        };
+        let d = evaluar(vec![corta("a"), corta("b")], &ctx, None);
+        assert!(!d.veredicto.entra(), "{d:?}");
+    }
+
+    #[test]
+    fn el_directo_no_pasa_por_la_de_estudio() {
+        let estudio = cand("a", "Hechicera", "Maná", "Sueños líquidos", "Album");
+        let directo = Candidato {
+            secundarios: vec!["Live".into()],
+            ..cand("b", "Hechicera", "Maná", "En vivo", "Album")
+        };
+        let larga = Candidato {
+            duracion_seg: Some(420.0),
+            ..estudio.clone()
+        };
+        let de_otro = cand("c", "Hechicera", "Otro grupo", "Tributo", "Album");
+        for otra in [directo, larga, de_otro] {
+            assert!(!misma_cancion(&estudio, &otra), "{otra:?}");
+        }
+    }
+
+    #[test]
+    fn el_directo_solo_gana_si_el_archivo_lo_dice_o_no_hay_otra() {
+        let estudio = cand("a", "Hechicera", "Maná", "Sueños líquidos", "Album");
+        let directo = Candidato {
+            secundarios: vec!["Live".into()],
+            ..cand("b", "Hechicera", "Maná", "En concierto", "Album")
+        };
+        let elige = |album: &str, duracion: f64, cs: Vec<Candidato>| {
+            let n = norm("Hechicera", "Maná", album, duracion);
+            let ctx = Contexto {
+                norm: &n,
+                acoustid: None,
+            };
+            let d = evaluar(cs, &ctx, None);
+            (d.elegido.unwrap().candidato.mbid_grabacion, d.veredicto)
+        };
+        let (quien, v) = elige("", 300.0, vec![directo.clone(), estudio.clone()]);
+        assert_eq!((quien.as_str(), v), ("a", Veredicto::Aceptado));
+        // El disco dice que es el directo.
+        let (quien, _) = elige(
+            "En concierto",
+            300.0,
+            vec![estudio.clone(), directo.clone()],
+        );
+        assert_eq!(quien, "b");
+        // Sin la de estudio, el directo puntúa como cualquiera.
+        let (quien, v) = elige("", 300.0, vec![directo.clone()]);
+        assert_eq!((quien.as_str(), v), ("b", Veredicto::Aceptado));
+        // La de estudio dura otra cosa: no se da por buena.
+        let larga = Candidato {
+            duracion_seg: Some(330.0),
+            ..estudio
+        };
+        let (quien, _) = elige("", 300.0, vec![larga, directo]);
+        assert_eq!(quien, "b");
     }
 
     #[test]
@@ -680,6 +854,7 @@ mod tests {
                     .iter()
                     .filter_map(|x| x.as_f64())
                     .collect(),
+                cancion: None,
             });
             let esperado = &c["esperado"];
             let r = normalizar(

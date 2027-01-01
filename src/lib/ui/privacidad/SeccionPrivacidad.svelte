@@ -8,7 +8,7 @@
   import { tick, untrack } from 'svelte';
   import { resaltePrivacidad } from '#lib/core/irPrivacidad.svelte.ts';
   import { privacidad, SERVICIOS_EN_LINEA } from '#lib/core/privacidad.svelte.ts';
-  import ClaveServicio from '#lib/ui/privacidad/ClaveServicio.svelte';
+  import ConexionAcoustId from '#lib/ui/privacidad/ConexionAcoustId.svelte';
   import { textos } from '#lib/i18n/index.ts';
   import { textosAparte } from '#lib/i18n/aparte.ts';
 
@@ -69,7 +69,7 @@
           />
         </label>
         {#if servicio === 'acoustId'}
-          <ClaveServicio {servicio} />
+          <ConexionAcoustId />
         {/if}
       </li>
     {/each}

@@ -23,6 +23,17 @@ pub enum Fuente {
 pub struct DeAcoustid {
     pub grabaciones: Vec<String>,
     pub confianzas: Vec<f64>,
+    /// Qué canción es, si la huella lo deja claro. Solo se usa cuando el archivo no lo dice.
+    pub cancion: Option<CancionOida>,
+}
+
+/// Una canción reconocida por su sonido.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct CancionOida {
+    pub titulo: String,
+    pub artista: String,
+    /// La respalda más de una persona: un envío suelto puede estar equivocado.
+    pub segura: bool,
 }
 
 impl DeAcoustid {

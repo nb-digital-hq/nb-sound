@@ -23,12 +23,13 @@ imposible garantizar el consentimiento.
      escribir las claves de una lista cerrada, cada una con su validación.
    - **Secretos**: en el llavero del sistema operativo con `keyring`. Nunca en archivos, registros ni respuestas del
      puente. Si el sistema no tiene llavero, no se guarda ninguna clave.
-2. **Claves de la aplicación**: la clave de cliente de TheAudioDB es pública y viaja en el binario. AcoustID pide una
-   clave gratuita por persona, que se guarda en el llavero; sin ella no se reconoce una canción por su sonido. El
+2. **Claves de la aplicación**: la clave de cliente de TheAudioDB es pública y viaja en el binario. AcoustID pide
+   dos: la de NB Sound, también pública, y la de cada persona, que aprueba la conexión en acoustid.org sin copiar nada y
+   se guarda en el llavero; sin ella no se reconoce una canción por su sonido. El
    desempate por IA usa la cuenta y la clave de la propia persona.
 3. **Una sola puerta de red** (`net.rs`): toda salida declara su servicio; la puerta comprueba el interruptor general
    y el del servicio, y el anfitrión permitido para ese servicio. Servicios: AcoustID, MusicBrainz, Cover Art
-   Archive, iTunes, LRCLIB, lyrics.ovh, Deezer, Wikipedia, TheAudioDB, el proveedor de IA, los agregados y
+   Archive, iTunes, LRCLIB, lyrics.ovh, Wikipedia, TheAudioDB, el proveedor de IA, los agregados y
    las actualizaciones. Con el interruptor general apagado no sale nada.
 4. **Desempate por IA**: opcional y apagado de fábrica. Solo se envían los datos de la canción y de los candidatos,
    nunca el audio.

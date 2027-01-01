@@ -5,7 +5,7 @@
 //! último recurso, sin títulos genéricos.
 
 use super::etiquetas::Cruda;
-use super::modelo::{CausaCuarentena, DeAcoustid, Fuente, Normalizada};
+use super::modelo::{CancionOida, CausaCuarentena, DeAcoustid, Fuente, Normalizada};
 use super::texto::{
     extraer_anio_del_texto, extraer_featuring_del_titulo, limpiar_numero_pista,
     limpiar_version_titulo, normalizar_artista, normalizar_base, normalizar_isrc,
@@ -42,12 +42,44 @@ fn largo(s: &str) -> usize {
     s.chars().count()
 }
 
+/// Lo bajado de YouTube trae de artista el canal y de título «Artista - Canción»:
+/// devuelve el título y el artista de verdad, o lo que había.
+fn sin_canal(titulo: String, artista: String) -> (String, String) {
+    const DEL_CANAL: [&str; 7] = [
+        "vevo", "topic", "oficial", "official", "channel", "canal", "tv",
+    ];
+    let junto = |s: &str| para_comparacion(s).replace(' ', "");
+    let canal = junto(&artista);
+    if canal.is_empty() {
+        return (titulo, artista);
+    }
+    let nombre = DEL_CANAL
+        .iter()
+        .find_map(|f| canal.strip_suffix(f))
+        .filter(|s| largo(s) >= MIN_ARTISTA)
+        .unwrap_or(&canal);
+    for guion in [" - ", " – ", " — "] {
+        if let Some((a, t)) = titulo.split_once(guion) {
+            let quien = junto(&separar_artista_principal(a).0);
+            if !t.trim().is_empty() && (quien == nombre || quien == canal) {
+                return (t.trim().to_owned(), a.trim().to_owned());
+            }
+        }
+    }
+    match artista.strip_suffix(" - Topic") {
+        Some(a) => (titulo, a.trim().to_owned()),
+        None => (titulo, artista),
+    }
+}
+
 fn desde_etiquetas(c: &Cruda, n: &mut Normalizada) {
-    let titulo = normalizar_base(c.titulo.as_deref().unwrap_or_default());
+    let (titulo, artista) = sin_canal(
+        normalizar_base(c.titulo.as_deref().unwrap_or_default()),
+        normalizar_base(c.artista.as_deref().unwrap_or_default()),
+    );
     let (sin_feat, feat_titulo) = extraer_featuring_del_titulo(&titulo);
     n.titulo = normalizar_titulo(&sin_feat);
     n.titulo_para_match = para_comparacion(&limpiar_version_titulo(&n.titulo));
-    let artista = normalizar_base(c.artista.as_deref().unwrap_or_default());
     let (principal, feat_artista) = separar_artista_principal(&artista);
     n.artista = normalizar_artista(&principal);
     n.artista_para_match = para_comparacion(&n.artista);
@@ -81,6 +113,59 @@ fn fusionar(n: &mut Normalizada, acoustid: Option<&DeAcoustid>) {
             0.05
         };
         n.confianza = f64::min(1.0, n.confianza + b);
+    }
+}
+
+/// Un texto que no dice nada de la canción: «Track 03», «Artista desconocido» o el
+/// nombre que pone un programa, como «AUD-20240101-WA0003».
+fn sin_datos(texto: &str) -> bool {
+    const DE_RELLENO: [&str; 14] = [
+        "artist",
+        "artista",
+        "desconhecido",
+        "desconocido",
+        "faixa",
+        "file",
+        "gravacao",
+        "grabacion",
+        "musica",
+        "titulo",
+        "video",
+        "videoplayback",
+        "voice",
+        "whatsapp",
+    ];
+    let t = para_comparacion(texto);
+    let mut palabras = t
+        .split(|c: char| !c.is_alphabetic())
+        .filter(|p| largo(p) >= 4)
+        .peekable();
+    let cifras = t.chars().filter(char::is_ascii_digit).count();
+    (palabras.peek().is_some() || cifras >= 4)
+        && palabras.all(|p| DE_RELLENO.contains(&p) || TITULOS_GENERICOS.contains(&p))
+}
+
+/// El archivo no dice quién canta, así que lo dice su sonido. Un título propio de las
+/// etiquetas se respeta: si no es el que se oye, no se toca nada.
+fn desde_sonido(n: &mut Normalizada, c: &CancionOida) {
+    let titulo = para_comparacion(&limpiar_version_titulo(&c.titulo));
+    let propio = largo(&n.titulo_para_match) >= MIN_TITULO
+        && n.fuente_titulo == Fuente::TagLocal
+        && !sin_datos(&n.titulo);
+    if propio && n.titulo_para_match != titulo {
+        return;
+    }
+    let (principal, featuring) = separar_artista_principal(&c.artista);
+    n.artista = normalizar_artista(&principal);
+    n.artista_para_match = para_comparacion(&n.artista);
+    n.fuente_artista = Fuente::Acoustid;
+    n.featuring = n.featuring.take().or(featuring);
+    if !propio {
+        n.titulo = normalizar_titulo(&c.titulo);
+        n.titulo_para_match = titulo;
+        n.fuente_titulo = Fuente::Acoustid;
+        // El número venía del mismo nombre que no decía nada.
+        n.numero = None;
     }
 }
 
@@ -138,6 +223,16 @@ pub fn normalizar(
     if !a || !t {
         desde_nombre(nombre_archivo, &mut n, a, t);
     }
+    if let Some(c) = acoustid.and_then(|a| a.cancion.as_ref()).filter(|_| {
+        // «AUD-20240101-WA0003» se parte en un artista y un título: se mira entero.
+        let del_nombre =
+            n.fuente_artista == Fuente::NombreArchivo && n.fuente_titulo == Fuente::NombreArchivo;
+        !tiene(&n).0
+            || sin_datos(&n.artista)
+            || (del_nombre && sin_datos(&format!("{} {}", n.artista, n.titulo)))
+    }) {
+        desde_sonido(&mut n, c);
+    }
     match tiene(&n) {
         (false, false) => Err(CausaCuarentena::MetadataInsuficiente),
         _ => Ok(n),
@@ -182,13 +277,77 @@ mod tests {
     }
 
     #[test]
+    fn el_canal_de_youtube_no_es_el_artista() {
+        for (titulo, artista, esperado) in [
+            (
+                "Shakira - Ojos así (Official Video)",
+                "ShakiraVEVO",
+                ("Shakira", "Ojos así"),
+            ),
+            (
+                "Guns N' Roses - Patience",
+                "GunsNRosesVEVO",
+                ("Guns N' Roses", "Patience"),
+            ),
+            ("Creep", "Radiohead - Topic", ("Radiohead", "Creep")),
+            ("Maná - Oye mi amor", "Maná", ("Maná", "Oye mi amor")),
+            // Un guion que es del título, y un canal que no dice quién canta.
+            ("Otra - Cosa", "Maná", ("Maná", "Otra - Cosa")),
+        ] {
+            let n = normalizar(&cruda(titulo, artista), 200.0, "x.mp3", None).unwrap();
+            assert_eq!(
+                (n.artista.as_str(), n.titulo.as_str()),
+                esperado,
+                "{titulo}"
+            );
+        }
+    }
+
+    #[test]
     fn acoustid_suma_segun_su_confianza() {
         let a = DeAcoustid {
             grabaciones: vec!["r".into()],
             confianzas: vec![0.93],
+            cancion: None,
         };
         let n = normalizar(&cruda("Song", "Artist"), 200.0, "x.mp3", Some(&a)).unwrap();
         assert!((n.confianza - 0.65).abs() < 1e-9);
+    }
+
+    #[test]
+    fn lo_que_el_archivo_no_dice_lo_dice_su_sonido() {
+        let a = DeAcoustid {
+            grabaciones: vec!["r".into()],
+            confianzas: vec![1.0],
+            cancion: Some(CancionOida {
+                titulo: "Clavado en un bar".into(),
+                artista: "Maná".into(),
+                segura: true,
+            }),
+        };
+        let quien = |c: &Cruda, nombre: &str| {
+            let n = normalizar(c, 200.0, nombre, Some(&a)).unwrap();
+            (n.artista, n.titulo, n.fuente_artista)
+        };
+        let oida = ("Maná".into(), "Clavado en un bar".into(), Fuente::Acoustid);
+        for nombre in ["Track 03.mp3", "AUD-20240101-WA0003.mp3"] {
+            assert_eq!(quien(&Cruda::default(), nombre), oida, "{nombre}");
+        }
+        assert_eq!(quien(&cruda("Clavado en un bar", ""), "x.mp3"), oida);
+        assert_eq!(
+            quien(&cruda("Track 3", "Artista desconocido"), "x.mp3"),
+            oida
+        );
+        assert_eq!(quien(&cruda("Pista 03", ""), "x.mp3"), oida);
+        // Lo que el archivo sí dice no se cambia.
+        assert_eq!(quien(&cruda("Voy", "Eva"), "x.mp3").0, "Eva");
+        assert_eq!(
+            quien(&cruda("Chocolate", "The 1975"), "x.mp3").0,
+            "The 1975"
+        );
+        assert_eq!(quien(&cruda("Otra canción", ""), "x.mp3").1, "Otra canción");
+        assert_eq!(quien(&cruda("Otra", "Alguien"), "x.mp3").0, "Alguien");
+        assert_eq!(quien(&Cruda::default(), "Alguien - Otra.mp3").0, "Alguien");
     }
 
     #[test]
